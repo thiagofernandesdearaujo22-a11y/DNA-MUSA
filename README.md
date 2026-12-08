@@ -1,4 +1,4 @@
-[Uploading dna_musa_197.html…]()
+[Uploading dna_musa_198.html…]()
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1288,7 +1288,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-CY-ASSINATURA-MERCADO-PAGO</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-CZ-ASSINATURA-HYPER-RESPONDER</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2244,7 +2244,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-08-CY-ASSINATURA-MERCADO-PAGO';
+const VERSAO_APP = '2026-12-08-CZ-ASSINATURA-HYPER-RESPONDER';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -21905,7 +21905,7 @@ function verificarBloqueioDaAluna(alunaRow){
 }
 
 // Tela da assinante sem pagamento valendo: assinar (ou assinar de novo) pelo Mercado Pago
-const ENDERECO_FUNCAO_MP = 'mercado-pago'; // endereço da função "mercado-pago" no Supabase (troque se o Supabase der outro nome)
+const ENDERECO_FUNCAO_MP = 'hyper-responder'; // endereço real da função "mercado-pago" no Supabase
 const PRECO_ASSINATURA_TELA = '49,90';
 function htmlTelaDaAssinatura(primeiro, s){
   const cancelada = s && s.status === 'cancelada', recusado = s && s.status === 'ativa', aguardando = !s || s.status === 'aguardando';
