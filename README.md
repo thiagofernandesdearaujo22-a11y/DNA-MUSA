@@ -1,4 +1,4 @@
-[dna_musa_200.html](https://github.com/user-attachments/files/36013687/dna_musa_200.html)
+[dna_musa_201.html](https://github.com/user-attachments/files/36015719/dna_musa_201.html)
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1288,7 +1288,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-DA-EDITAR-EMAIL</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-DC-TRILHAS-PILOTO-INI3</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -1780,6 +1780,13 @@
         <p class="page-sub">Treino programado, sem suporte individual. O treino libera com o pagamento confirmado pelo Mercado Pago (com 3 dias de tolerância se o cartão falhar).</p>
         <div id="assinantes-area"></div>
       </div>
+      <div id="personal-trilhas-assinatura" style="display:none;">
+        <div class="local-back" onclick="showPersonalView('dashboard')"><i class="ti ti-arrow-left"></i><span>Painel</span></div>
+        <p class="cg-eye">Protocolo Musa</p>
+        <h1 class="page-title" style="margin-top:0;">Trilhas de treino</h1>
+        <p class="page-sub">A árvore de treinos das assinantes: nível e frequência formam a trilha, e cada trilha é uma sequência de blocos. Toque numa trilha pronta pra ver os treinos.</p>
+        <div id="trilhas-area"></div>
+      </div>
       <div id="personal-erros-app" style="display:none;">
         <div class="local-back" onclick="showPersonalView('dashboard')"><i class="ti ti-arrow-left"></i><span>Painel</span></div>
         <h1 class="page-title" style="margin-top:0;">Erros do app</h1>
@@ -2244,7 +2251,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-08-DA-EDITAR-EMAIL';
+const VERSAO_APP = '2026-12-08-DC-TRILHAS-PILOTO-INI3';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -19470,7 +19477,7 @@ function areasDoMenuPersonal(){
     { id: 'treinos', nome: 'Treinos', icone: 'controle', itens: [['controle', 'Controle de treinos', 'side-badge-controle'], ['desafios', 'Desafios', 'side-badge-desafios'], ['ferramentas-treino', 'Ferramentas e auditorias']] },
     { id: 'conversas', nome: 'Conversas', icone: 'conversa', itens: [['feedback-alunas', 'Feedback das alunas', 'side-badge-fb-alunas'], ['feedback-treinos', 'Feedback dos treinos', 'side-badge-fb-treinos'],
       ['grupos', 'Grupos e suporte'], ['conversas', 'Conversas'], ['comunicacao', 'Comunicação'], ['envios', 'Envios em massa'], ['sinalizacoes', 'Sinalizações']].concat(ehSuporte ? [] : [['dashboard-suporte', 'Painel da Bianca']]) },
-    { id: 'assinatura', nome: 'Assinatura', icone: 'dinheiro', itens: [['assinatura', 'Assinantes']] },
+    { id: 'assinatura', nome: 'Assinatura', icone: 'dinheiro', itens: [['assinatura', 'Assinantes'], ['trilhas-assinatura', 'Trilhas de treino']] },
     { id: 'negocio', nome: 'Negócio', icone: 'dinheiro', soThiago: true, itens: [['faturamento', 'Faturamento e preços'], ['relatorios', 'Relatórios da semana'], ['inteligencia', 'Inteligência de mercado']] },
     { id: 'biblioteca', nome: 'Biblioteca', icone: 'livro', itens: [['exercicios', 'Exercícios'], ['treinos', 'Treinos prontos'], ['conteudo', 'Conteúdo'], ['mobilidade', 'Mobilidade'], ['patologias', 'Patologias'], ['desvios', 'Desvios posturais'], ['corrida', 'Corrida']] }
   ];
@@ -19668,12 +19675,13 @@ function showPersonalView(which){
   renderFerramentasPersonal();
   atualizarSidebarAtiva(which);
   telaPersonalAtual = which;
-  ['dashboard','alunas','aluna','resumo-aluna','exercicios','conteudo','treinos','desafios','mobilidade','patologias','desvios','corrida','funil','controle','sinalizacoes','comunicacao','ferramentas-treino','inteligencia','relatorios','faturamento','dashboard-suporte','conversas','aula-presencial','feedback-treinos','feedback-alunas','envios','anamneses','grupos','erros-app','assinatura'].forEach(function(v){
+  ['dashboard','alunas','aluna','resumo-aluna','exercicios','conteudo','treinos','desafios','mobilidade','patologias','desvios','corrida','funil','controle','sinalizacoes','comunicacao','ferramentas-treino','inteligencia','relatorios','faturamento','dashboard-suporte','conversas','aula-presencial','feedback-treinos','feedback-alunas','envios','anamneses','grupos','erros-app','assinatura','trilhas-assinatura'].forEach(function(v){
     document.getElementById('personal-' + v).style.display = (v === which) ? 'block' : 'none';
   });
   if(which === 'sinalizacoes'){ renderSinalizacoes(); }
   if(which === 'erros-app'){ renderErrosDoApp(); }
   if(which === 'assinatura'){ renderAssinantes(); }
+  if(which === 'trilhas-assinatura'){ renderTrilhasAssinatura(); }
   if(which === 'conversas'){ renderListaConversas(); }
   if(which === 'feedback-treinos'){ renderFeedbackTreinos(); }
   if(which === 'anamneses'){ renderAnamneses(); }
@@ -21949,10 +21957,19 @@ function htmlTelaDaAssinatura(primeiro, s){
     '<p style="font-size:14px;line-height:1.55;color:var(--text-faint,#857C70);margin:0 0 18px;">' + texto + '</p>' +
     '<p style="font-size:28px;font-weight:800;color:var(--gold-soft,#F0CF8E);margin:0 0 4px;">R$ ' + PRECO_ASSINATURA_TELA + '<small style="font-size:13px;font-weight:400;color:var(--text-faint,#857C70);"> /mês</small></p>' +
     '<p style="font-size:11.5px;color:var(--text-faint,#857C70);margin:0 0 16px;">cancela quando quiser · pagamento pelo Mercado Pago</p>' +
+    htmlAvisoEmailDaAssinatura() +
     '<button class="btn-gold" id="botao-assinar" style="display:block;width:100%;padding:13px;" onclick="irParaAssinatura()">' + (cancelada || recusado ? 'Assinar de novo' : 'Assinar') + '</button>' +
     '<p id="assinar-erro" style="font-size:12px;color:#E2A33D;margin:8px 0 0;"></p>' +
     (aguardando || recusado ? '<button class="btn-secondary" style="margin-top:10px;" onclick="window.location.reload()">Já paguei, atualizar</button>' : '') +
     '<button class="btn-secondary" style="margin-top:10px;" onclick="sairDeVerdade()">Sair</button></div>';
+}
+// O Mercado Pago só confirma se quem paga usar o MESMO e-mail do login do app (senão o botão "Confirmar" fica travado)
+function emailDoLoginDaAluna(){ return String((sessaoUsuarioAtual && sessaoUsuarioAtual.email) || '').trim().toLowerCase(); }
+function htmlAvisoEmailDaAssinatura(){
+  const email = emailDoLoginDaAluna();
+  return '<div id="aviso-email-assinatura" style="text-align:left;font-size:12.5px;line-height:1.5;color:var(--text-dim,#B9AF9F);background:var(--card-2,#16140F);border:1px solid var(--border,#2A261E);border-radius:10px;padding:10px 12px;margin:0 0 14px;">' +
+    '<b style="color:var(--gold-soft,#F0CF8E);">Importante:</b> no Mercado Pago, use o mesmo e-mail que você usa pra entrar no app' + (email ? ': <b style="word-break:break-all;">' + escaparHtmlFicha(email) + '</b>' : '') + '.<br>' +
+    'Se ele pedir pra entrar numa conta, entre com esse e-mail. Se for pagar sem entrar, digite esse mesmo e-mail. Com outro e-mail, o botão de confirmar fica travado.</div>';
 }
 // Pede o link pra função (com o login dela) e abre o pagamento do Mercado Pago
 async function irParaAssinatura(){
@@ -21998,6 +22015,162 @@ function situacaoDoAssinante(x, agora){
   if(ate && agora > ate){ const d = Math.floor((agora - ate) / 864e5); return d <= DIAS_TOLERANCIA_ASSINATURA ? { txt: 'atrasado ' + d + (d === 1 ? ' dia' : ' dias') + ' · bloqueia em ' + (DIAS_TOLERANCIA_ASSINATURA - d) + 'd', cls: 'fc-alerta' } : { txt: 'bloqueada (sem pagamento)', cls: 'fc-ruim' }; }
   return { txt: 'em dia' + (ate ? ' · até ' + dataBR(dataLocalISO(new Date(ate))) : ''), cls: 'fc-ok' };
 }
+// ===================== TRILHAS DO PROTOCOLO MUSA (assinatura) =====================
+// Árvore de treinos padrão das assinantes: nível × frequência = trilha (ex.: INI-3 = iniciante 3x).
+// Cada trilha é uma sequência de blocos (INI-3-B1 → B2 → B3). Cada bloco dura de 60 a 90 dias
+// (a mesma regra de troca por tempo da consultoria). Assinante não tem ajuste individual: só as
+// trocas de segurança pelas restrições da anamnese. Piloto: INI-3 (o Thiago revisa e depois replica).
+const NIVEIS_TRILHA = [
+  { sigla: 'INI', nome: 'Iniciante', nivelMotor: 'Iniciante', freqs: [2, 3, 4, 5, 6] },
+  { sigla: 'INT', nome: 'Intermediária', nivelMotor: 'Intermediário', freqs: [2, 3, 4, 5, 6] },
+  { sigla: 'AVA', nome: 'Avançada', nivelMotor: 'Avançado', freqs: [3, 4, 5, 6] }
+];
+const DURACAO_BLOCO_TRILHA = { minimoDias: 60, maximoDias: 90 };
+const TRILHAS_ASSINATURA = {
+  'INI-3': {
+    nivel: 'Iniciante', freq: 3, status: 'piloto',
+    divisao: '2 dias de inferiores e 1 de superiores (ênfase em glúteo, como a maioria das alunas pede)',
+    semana: 'Sugestão: A na segunda, B na quarta, C na sexta, com um dia de descanso entre eles.',
+    blocos: [
+      { codigo: 'INI-3-B1', nome: 'Base', foco: 'Aprender os movimentos e criar o hábito, quase tudo em máquina.',
+        progressao: ['Semanas 1 e 2: 2 séries de cada exercício, carga leve, foco em aprender o movimento.',
+          'Da semana 3 em diante: 3 séries.',
+          'Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga.'],
+        dias: [
+          { foco: 'A · Inferiores · Glúteo e posterior', ex: ['LEG PRESS 45 · 3x12', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12', 'EXTENSÃO DE QUADRIL NA MÁQUINA · 3x12', 'CADEIRA FLEXORA · 3x12', 'CADEIRA ABDUTORA · 3x15', 'PRANCHA VENTRAL · 3x20s'] },
+          { foco: 'B · Superiores · Costas, peito, braços e abdômen', ex: ['PUXADA ABERTA ARTICULADA · 3x12', 'REMADA BAIXA · 3x12', 'SUPINO RETO NA MÁQUINA · 3x12', 'ELEVAÇÃO LATERAL COM HALTERES · 2x12', 'ROSCA DIRETA COM HALTERES · 2x12', 'TRÍCEPS COM CORDA NA POLIA · 2x12', 'ABS SUPRA · 3x15'] },
+          { foco: 'C · Inferiores · Quadríceps e glúteo', ex: ['AGACHAMENTO PC · 3x12', 'CADEIRA EXTENSORA · 3x12', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12', 'CADEIRA FLEXORA · 3x12', 'PANTURRILHA SENTADO NA MÁQUINA · 3x15', 'PRANCHA VENTRAL · 3x20s'] }
+        ] },
+      { codigo: 'INI-3-B2', nome: 'Construção', foco: 'Primeiros exercícios livres e sobe um degrau nas escadas.',
+        progressao: ['3 séries de cada exercício, na faixa de 10 a 12 repetições.',
+          'Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10.'],
+        dias: [
+          { foco: 'A · Inferiores · Glúteo e posterior', ex: ['LEG PRESS 45 · 3x10', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10', 'EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12', 'STIFF NA MÁQUINA · 3x10', 'CAMA FLEXORA · 3x12', 'CADEIRA ABDUTORA · 3x15'] },
+          { foco: 'B · Superiores · Costas, peito, ombro, braços e abdômen', ex: ['PUXADA ABERTA FRONTAL · 3x10', 'REMADA ARTICULAR ABERTA · 3x10', 'SUPINO INCLINADO NA MÁQUINA · 3x10', 'DESENVOLVIMENTO FRONTAL HALTERES · 2x10', 'ROSCA ALTERNADA COM HALTERES · 2x12', 'TRÍCEPS BARRA NA POLIA · 2x12', 'ABS INFRA CURTO · 3x15'] },
+          { foco: 'C · Inferiores · Quadríceps e glúteo', ex: ['AGACHAMENTO SUMÔ · 3x10', 'CADEIRA EXTENSORA · 3x12', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10', 'CADEIRA FLEXORA · 3x12', 'CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15', 'PANTURRILHA SENTADO NA MÁQUINA · 3x15', 'PRANCHA VENTRAL · 3x30s'] }
+        ] },
+      { codigo: 'INI-3-B3', nome: 'Evolução', foco: 'Mais carga nos exercícios principais e prepara a passagem pra intermediária.',
+        progressao: ['Os 2 primeiros exercícios de cada dia: 3 séries de 8 a 10. Os outros: 10 a 12.',
+          'Mesma dupla progressão: bateu o topo da faixa em todas as séries, sobe a carga.',
+          'Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível.'],
+        dias: [
+          { foco: 'A · Inferiores · Glúteo e posterior', ex: ['ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x8', 'LEG PRESS 45 · 3x10', 'EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12', 'TERRA SUMÔ NA MÁQUINA · 3x10', 'CAMA FLEXORA · 3x12', 'CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15'] },
+          { foco: 'B · Superiores · Costas, peito, ombro, braços e abdômen', ex: ['PUXADA SUPINADA · 3x10', 'REMADA ABERTA COM APOIO · 3x10', 'SUPINO RETO COM HALTERES · 3x10', 'DESENVOLVIMENTO FRONTAL HALTERES · 2x10', 'ROSCA MARTELO COM HALTERES · 2x12', 'TRÍCEPS COM CORDA NA POLIA · 2x12', 'PRANCHA VENTRAL · 3x30s'] },
+          { foco: 'C · Inferiores · Quadríceps e glúteo', ex: ['AGACHAMENTO HACK · 3x8', 'AGACHAMENTO SUMÔ · 3x10', 'CADEIRA EXTENSORA · 3x12', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10', 'CADEIRA FLEXORA · 3x12', 'PANTURRILHA SENTADO NA MÁQUINA · 3x15', 'ABS SUPRA · 3x15'] }
+        ] }
+    ]
+  }
+};
+// As ligações da árvore (valem pra todas as trilhas)
+const LIGACOES_TRILHA = [
+  { tipo: 'Pra frente', texto: 'Terminou o bloco (60 a 90 dias), vai pro próximo bloco da mesma trilha.' },
+  { tipo: 'Pro lado', texto: 'Mudou a frequência (ex.: de 3x pra 4x): pula pro mesmo número de bloco na trilha nova, sem voltar pro começo.' },
+  { tipo: 'Pra cima', texto: 'Terminou o último bloco, com pelo menos 6 meses de treino e progressão de carga registrada: sobe pra intermediária, no bloco 1 da mesma frequência.' },
+  { tipo: 'Volta de pausa', texto: 'Ficou 3 semanas ou mais sem treinar: repete o bloco onde parou, começando pela fase de 2 séries.' }
+];
+function codigoTrilha(sigla, freq){ return sigla + '-' + freq; }
+function proximoPassoDaTrilha(codigoBloco){
+  const m = /^(INI|INT|AVA)-(\d)-B(\d+)$/.exec(String(codigoBloco || ''));
+  if(!m) return null;
+  const t = TRILHAS_ASSINATURA[m[1] + '-' + m[2]];
+  const n = parseInt(m[3], 10);
+  if(t && n < t.blocos.length) return { tipo: 'bloco', codigo: m[1] + '-' + m[2] + '-B' + (n + 1) };
+  const ordem = ['INI', 'INT', 'AVA'], i = ordem.indexOf(m[1]);
+  if(i < 2){
+    const prox = NIVEIS_TRILHA[i + 1], freq = Math.max(parseInt(m[2], 10), prox.freqs[0]);
+    return { tipo: 'nivel', codigo: codigoTrilha(prox.sigla, freq) + '-B1' };
+  }
+  return { tipo: 'periodizacao', codigo: null };
+}
+function blocoNaOutraFrequencia(codigoBloco, novaFreq){
+  const m = /^(INI|INT|AVA)-(\d)-B(\d+)$/.exec(String(codigoBloco || ''));
+  if(!m) return null;
+  const nivel = NIVEIS_TRILHA.find(function(n){ return n.sigla === m[1]; });
+  if(!nivel || nivel.freqs.indexOf(novaFreq) === -1) return null;
+  const t = TRILHAS_ASSINATURA[m[1] + '-' + novaFreq];
+  const n = t ? Math.min(parseInt(m[3], 10), t.blocos.length) : parseInt(m[3], 10);
+  return m[1] + '-' + novaFreq + '-B' + n;
+}
+// Confere um bloco contra as regras que o motor da consultoria já usa. Devolve a lista de avisos (vazia = ok).
+function conferirBlocoDaTrilha(trilha, bloco){
+  const avisos = [];
+  const nivel = trilha.nivel;
+  const tetoEx = 7, tetoSeries = { 'Iniciante': 3, 'Intermediário': 4, 'Avançado': 5 }[nivel] || 4;
+  const semana = {};
+  if(bloco.dias.length !== trilha.freq) avisos.push(bloco.codigo + ': tem ' + bloco.dias.length + ' dias, mas a trilha é de ' + trilha.freq + 'x.');
+  bloco.dias.forEach(function(d){
+    if(d.ex.length > tetoEx) avisos.push(bloco.codigo + ' ' + d.foco.split(' · ')[0] + ': ' + d.ex.length + ' exercícios (máximo ' + tetoEx + ').');
+    const nomes = {};
+    d.ex.forEach(function(l){
+      const nome = l.split(' · ')[0], series = parseInt(((l.split(' · ')[1] || '').match(/^(\d+)x/) || [])[1], 10) || 0;
+      const e = buscarExercicioNoBanco(nome);
+      if(!e){ avisos.push(bloco.codigo + ': "' + nome + '" não está no banco de exercícios.'); return; }
+      if(nomes[nome]) avisos.push(bloco.codigo + ': "' + nome + '" repetido no mesmo dia.');
+      nomes[nome] = true;
+      if(!exercicioPodeSerPrescrito(e)) avisos.push(bloco.codigo + ': "' + nome + '" está fora de uso no banco.');
+      if(!nivelPermiteExercicio(nivel, e)) avisos.push(bloco.codigo + ': "' + nome + '" não é liberado pra ' + nivel + '.');
+      if(nivel === 'Iniciante' && ehExercicioUnilateral(nome) && !/AFUNDO|MAQUINA|POLIA|CADEIRA|CAMA|GUIAD|ARTICULAD/.test(nomeLimpoDoExercicio(nome).toUpperCase())) avisos.push(bloco.codigo + ': "' + nome + '" é unilateral livre (iniciante só faz unilateral em máquina ou polia).');
+      if(nivel === 'Iniciante' && COMPLEXOS_LIVRES_PROG.test(nomeLimpoDoExercicio(nome).toUpperCase())) avisos.push(bloco.codigo + ': "' + nome + '" é livre complexo (fica pra depois).');
+      if(series > tetoSeries) avisos.push(bloco.codigo + ': "' + nome + '" com ' + series + ' séries (teto do nível: ' + tetoSeries + ').');
+    });
+    const vol = calcularVolumePorGrupoNoDia(d.ex);
+    Object.keys(vol).forEach(function(g){ semana[g] = (semana[g] || 0) + vol[g]; });
+  });
+  const gluteo = semana['Glúteos'] || 0;
+  if(gluteo > 20 && nivel === 'Iniciante') avisos.push(bloco.codigo + ': ' + gluteo + ' séries de glúteo na semana (iniciante: até 20).');
+  ['Quadríceps', 'Isquiotibiais'].forEach(function(g){
+    if(gluteo && (semana[g] || 0) < Math.ceil(gluteo * 0.5)) avisos.push(bloco.codigo + ': ' + g + ' com ' + (semana[g] || 0) + ' séries, menos da metade das ' + gluteo + ' de glúteo.');
+  });
+  return { avisos: avisos, volume: semana };
+}
+// O que mudou de um bloco pro outro (pra mostrar na revisão e, depois, no recado da aluna)
+function mudancasEntreBlocos(anterior, atual){
+  const nomesDe = function(b){ const s = {}; b.dias.forEach(function(d){ d.ex.forEach(function(l){ s[l.split(' · ')[0]] = true; }); }); return s; };
+  const a = nomesDe(anterior), b = nomesDe(atual);
+  return { entram: Object.keys(b).filter(function(n){ return !a[n]; }), saem: Object.keys(a).filter(function(n){ return !b[n]; }) };
+}
+let trilhaAbertaNoPainel = 'INI-3';
+function renderTrilhasAssinatura(){
+  const area = document.getElementById('trilhas-area');
+  if(area) area.innerHTML = htmlTrilhasAssinatura(trilhaAbertaNoPainel);
+}
+function abrirTrilhaNoPainel(codigo){ trilhaAbertaNoPainel = codigo; renderTrilhasAssinatura(); }
+function htmlTrilhasAssinatura(aberta){
+  const freqs = [2, 3, 4, 5, 6];
+  let h = '<div class="info-box" style="overflow-x:auto;"><p class="section-label" style="margin-top:0;">A árvore</p><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:460px;"><tr><th style="text-align:left;padding:6px;"></th>' +
+    freqs.map(function(f){ return '<th style="padding:6px;color:var(--text-faint);font-weight:600;">' + f + 'x</th>'; }).join('') + '</tr>' +
+    NIVEIS_TRILHA.map(function(n){
+      return '<tr><td style="padding:6px;font-weight:700;">' + n.nome + '</td>' + freqs.map(function(f){
+        if(n.freqs.indexOf(f) === -1) return '<td style="padding:6px;text-align:center;color:var(--text-faint);">·</td>';
+        const cod = codigoTrilha(n.sigla, f), t = TRILHAS_ASSINATURA[cod];
+        const estilo = cod === aberta ? 'background:var(--gold-soft,#F0CF8E);color:#1A160F;' : (t ? 'background:rgba(240,207,142,.14);color:var(--gold-soft,#F0CF8E);' : 'color:var(--text-faint);border:1px dashed var(--border,#2A261E);');
+        return '<td style="padding:4px;text-align:center;"><span ' + (t ? 'onclick="abrirTrilhaNoPainel(\'' + cod + '\')" ' : '') + 'style="display:inline-block;min-width:58px;padding:6px 8px;border-radius:8px;' + (t ? 'cursor:pointer;' : '') + estilo + '"><b>' + cod + '</b><br><small>' + (t ? t.blocos.length + ' blocos' : 'a montar') + '</small></span></td>';
+      }).join('') + '</tr>';
+    }).join('') + '</table>' +
+    '<p class="txt" style="font-size:11.5px;margin:8px 0 0;">' + LIGACOES_TRILHA.map(function(l){ return '<b>' + l.tipo + ':</b> ' + escaparHtmlFicha(l.texto); }).join('<br>') + '</p></div>';
+  const t = TRILHAS_ASSINATURA[aberta];
+  if(!t) return h;
+  h += '<p class="section-label" style="margin-top:16px;">' + aberta + ' · ' + t.nivel + ' ' + t.freq + 'x por semana' + (t.status === 'piloto' ? ' <span class="tag" style="font-size:10.5px;">piloto pra revisar</span>' : '') + '</p>' +
+    '<div class="info-box"><p class="txt" style="margin:0;">' + escaparHtmlFicha(t.divisao) + '. ' + escaparHtmlFicha(t.semana) + ' Cada bloco dura de ' + DURACAO_BLOCO_TRILHA.minimoDias + ' a ' + DURACAO_BLOCO_TRILHA.maximoDias + ' dias.</p></div>';
+  t.blocos.forEach(function(b, i){
+    const conf = conferirBlocoDaTrilha(t, b);
+    const mud = i > 0 ? mudancasEntreBlocos(t.blocos[i - 1], b) : null;
+    const prox = proximoPassoDaTrilha(b.codigo);
+    h += '<div class="info-box" style="margin-top:12px;"><p style="font-size:15px;font-weight:800;margin:0;color:var(--gold-soft,#F0CF8E);">' + b.codigo + ' · ' + escaparHtmlFicha(b.nome) + '</p>' +
+      '<p class="txt" style="margin:2px 0 8px;">' + escaparHtmlFicha(b.foco) + '</p>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">' + b.dias.map(function(d){
+        return '<div style="border:1px solid var(--border,#2A261E);border-radius:10px;padding:10px;"><p style="font-size:12.5px;font-weight:700;margin:0 0 6px;">' + escaparHtmlFicha(d.foco) + '</p>' +
+          d.ex.map(function(l){ const p = l.split(' · '); const novo = mud && mud.entram.indexOf(p[0]) !== -1;
+            return '<div style="font-size:12px;padding:3px 0;display:flex;gap:8px;justify-content:space-between;"><span>' + escaparHtmlFicha(p[0]) + (novo ? ' <small style="color:var(--success,#7FB77E);">novo</small>' : '') + '</span><b style="white-space:nowrap;">' + escaparHtmlFicha(p[1] || '') + '</b></div>'; }).join('') + '</div>';
+      }).join('') + '</div>' +
+      '<p class="txt" style="font-size:12px;margin:10px 0 0;"><b>Progressão dentro do bloco:</b><br>' + b.progressao.map(escaparHtmlFicha).join('<br>') + '</p>' +
+      '<p class="txt" style="font-size:12px;margin:8px 0 0;"><b>Semana:</b> ' + ['Glúteos', 'Quadríceps', 'Isquiotibiais', 'Costas', 'Peito', 'Ombros', 'Bíceps', 'Tríceps'].filter(function(g){ return conf.volume[g]; }).map(function(g){ return g + ' ' + conf.volume[g]; }).join(' · ') + ' séries</p>' +
+      (conf.avisos.length ? '<p class="txt" style="font-size:12px;margin:8px 0 0;color:#E2A33D;">' + conf.avisos.map(escaparHtmlFicha).join('<br>') + '</p>' : '<p class="txt" style="font-size:12px;margin:8px 0 0;color:var(--success,#7FB77E);">Confere com as regras do motor.</p>') +
+      '<p class="txt" style="font-size:12px;margin:8px 0 0;"><b>Depois:</b> ' + (prox ? (prox.tipo === 'bloco' ? 'vai pro ' + prox.codigo : (prox.tipo === 'nivel' ? 'sobe de nível, pro ' + prox.codigo + (TRILHAS_ASSINATURA[prox.codigo.slice(0, 5)] ? '' : ' (ainda a montar)') : 'periodização da avançada')) : '') + '</p></div>';
+  });
+  return h;
+}
+
 async function renderAssinantes(){
   const area = document.getElementById('assinantes-area');
   if(!area) return;
