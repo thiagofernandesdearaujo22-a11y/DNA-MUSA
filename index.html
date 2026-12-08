@@ -1287,7 +1287,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-11-26-CS-FILAS-E-RESPOSTA-VAZIA</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-CY-ASSINATURA-MERCADO-PAGO</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -1772,6 +1772,20 @@
         <div id="relatorio-suporte-area"></div>
       </div>
 
+      <div id="personal-assinatura" style="display:none;">
+        <div class="local-back" onclick="showPersonalView('dashboard')"><i class="ti ti-arrow-left"></i><span>Painel</span></div>
+        <p class="cg-eye">Protocolo Musa</p>
+        <h1 class="page-title" style="margin-top:0;">Assinantes</h1>
+        <p class="page-sub">Treino programado, sem suporte individual. O treino libera com o pagamento confirmado pelo Mercado Pago (com 3 dias de tolerância se o cartão falhar).</p>
+        <div id="assinantes-area"></div>
+      </div>
+      <div id="personal-erros-app" style="display:none;">
+        <div class="local-back" onclick="showPersonalView('dashboard')"><i class="ti ti-arrow-left"></i><span>Painel</span></div>
+        <h1 class="page-title" style="margin-top:0;">Erros do app</h1>
+        <p class="page-sub">Os últimos erros que as alunas (ou vocês) viram no app, do mais recente pro mais antigo. Saíram do painel do dia pra não poluir a tela.</p>
+        <button class="btn-secondary" style="width:auto;padding:8px 14px;margin-bottom:12px;" onclick="renderErrosDoApp()">Atualizar</button>
+        <div id="erros-recentes-area-aba"></div>
+      </div>
       <div id="personal-faturamento" style="display:none;">
         <div class="local-back" onclick="showPersonalView('dashboard')"><i class="ti ti-arrow-left"></i><span>Painel</span></div>
         <h1 class="page-title" style="margin-top:0;">Faturamento & Metas</h1>
@@ -2229,7 +2243,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-11-26-CS-FILAS-E-RESPOSTA-VAZIA';
+const VERSAO_APP = '2026-12-08-CY-ASSINATURA-MERCADO-PAGO';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -2363,8 +2377,8 @@ function ondeQuebrou(pilha){
   return util ? util.slice(0, 160) : '';
 }
 
-async function verErrosRecentes(){
-  const area = document.getElementById('erros-recentes-area');
+async function verErrosRecentes(idArea){
+  const area = document.getElementById(idArea || 'erros-recentes-area');
   if(!area) return;
   if(area.innerHTML){ area.innerHTML = ''; return; }
   area.innerHTML = '<p class="txt" style="color:var(--text-faint);">Carregando...</p>';
@@ -5712,13 +5726,36 @@ function alternarFiltroAlunas(filtro){
 
 // 25/11: "em acompanhamento" = ativa ou por vencer. A por vencer ainda está pagando: continua no Controle, nas
 // progressões, nas conversas e nos grupos. Só a vencida sai.
-function emAcompanhamento(a){ const st = statusDoPlano(a); return st === 'ativas' || st === 'porvencer'; }
+// 26/11: quem é "Só desafio" nunca conta como ativa da consultoria (fica fora do Controle, grupos de suporte, conversas)
+function emAcompanhamento(a){ const st = statusDoPlano(a); const pl = planoDaAluna(a).plano; return (st === 'ativas' || st === 'porvencer') && pl !== 'so-desafio' && pl !== 'assinatura'; } // assinatura é outro produto, sem suporte individual
+// "Só desafio" (escolhido por você na lista): acesso até o fim do desafio + os 15 dias pra registrar. Depois, vencida.
+// Sem desafio nenhum, também vencida. Quem compra a consultoria: troque o plano dela pra Consultoria.
+function situacaoDoSoDesafio(a, agora){
+  if(!a || a.plano !== 'so-desafio') return null;
+  const d = a.desafioAtivo;
+  if(!d) return 'acabou';
+  if(!d.dataFim) return 'no_desafio';
+  const prazo = dataISOMaisDias(d.dataFim, 15); // mesmo prazo de DIAS_PRA_REGISTRAR_DEPOIS_DO_FIM
+  return dataLocalISO(new Date(agora === undefined ? Date.now() : agora)) > prazo ? 'acabou' : 'no_desafio';
+}
 function htmlEtiquetaVencimento(a){
   if(statusDoPlano(a) !== 'porvencer') return '';
   const d = a ? diasAteVencerPlano(a, Date.now()) : null;
   return ' <span class="tag" style="font-size:10px;color:#E2A33D;">' + (d == null ? 'por vencer' : d <= 0 ? 'vence hoje' : 'vence em ' + d + (d === 1 ? ' dia' : ' dias')) + '</span>';
 }
+// 07/12: assinatura Protocolo Musa (Mercado Pago). Libera até o "pago até" + 3 dias de tolerância; sem pagamento, vencida.
+const DIAS_TOLERANCIA_ASSINATURA = 3;
+function assinaturaEstaValendo(a, agora){
+  const s = a && a.assinatura;
+  if(!s || !s.pagoAte) return false;
+  const ate = new Date(s.pagoAte).getTime();
+  return !isNaN(ate) && (agora || Date.now()) <= ate + DIAS_TOLERANCIA_ASSINATURA * 864e5;
+}
 function statusDoPlano(a){
+  if(a && a.plano === 'assinatura') return assinaturaEstaValendo(a) ? 'ativas' : 'vencidas';
+  const sd = situacaoDoSoDesafio(a);
+  if(sd === 'acabou') return 'vencidas'; // desafio acabou (com a tolerância): vale mais que o "Ativa" marcado
+  if(sd === 'no_desafio') return 'ativas'; // durante o desafio ela tem acesso (mesmo com um plano antigo vencido)
   if(a.statusPlanoManual) return a.statusPlanoManual; // ajuste manual sempre vale mais que o cálculo automático
   if(!a.dataFechouPlano || !a.duracaoPlanoDias) return 'ativas'; // sem plano registrado ainda, considera ativa por padrão
   const dataFim = new Date(a.dataFechouPlano);
@@ -5887,7 +5924,7 @@ function estaNoSecaEmpina(a){ return idDoDesafio(a) === 'seca-empina'; }
 function estaNoSeca21(a){ return idDoDesafio(a) === 'seca21'; }
 function nomeDoDesafioDaAluna(a){ const id = idDoDesafio(a); return id ? DESAFIOS_DO_APP[id].nome : ''; }
 
-const NOMES_PLANO = { 'consultoria': 'Consultoria', 'so-desafio': 'Só desafio', 'consultoria-desafio': 'Consultoria + desafio' };
+const NOMES_PLANO = { 'consultoria': 'Consultoria', 'so-desafio': 'Só desafio', 'consultoria-desafio': 'Consultoria + desafio', 'assinatura': 'Assinatura' };
 // Plano escolhido por você, ou a sugestão do app enquanto você não escolhe:
 // no desafio sem plano de consultoria e sem treino da consultoria = "Só desafio"
 function planoDaAluna(a){
@@ -10124,11 +10161,139 @@ function htmlPreferenciasDeContato(){
   let h = '<p class="section-label" style="margin-top:20px;">Preferência de contato</p><div class="info-box">' +
     '<p class="txt" style="margin:0 0 8px;">' + Object.keys(PREFS_CONTATO).map(function(k){ return PREFS_CONTATO[k] + ': <b>' + cont[k] + '</b>'; }).join(' · ') + '</p>' +
     (faltam ? '<button class="btn-secondary" style="width:auto;padding:7px 14px;" onclick="perguntarPreferenciaPraQuemJaTemGrupo()">Mandar a pergunta pras ' + faltam + ' que já têm grupo e ainda não foram perguntadas</button>' : '');
+  h += htmlEnvioPorPreferencia() + htmlListasPorPreferencia(ativas, agora);
   if(conferir.length) h += '<p style="font-size:12.5px;font-weight:700;margin:12px 0 4px;">Resposta pra conferir</p>' + conferir.map(function(x){
     return '<div style="padding:6px 0;border-top:1px solid var(--border);font-size:12.5px;"><b>' + escaparHtmlFicha(x.a.nome) + '</b>: "' + escaparHtmlFicha(String(x.s.texto).slice(0, 120)) + '"<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">' + htmlBotoesPreferencia(x.a.nome) + '</div></div>'; }).join('');
   if(semResp.length) h += '<p style="font-size:12.5px;font-weight:700;margin:12px 0 4px;">Sem resposta há ' + DIAS_SEM_RESPOSTA_CONTATO + ' dias ou mais</p>' + semResp.map(function(x){
     return '<div style="padding:6px 0;border-top:1px solid var(--border);font-size:12.5px;"><b>' + escaparHtmlFicha(x.a.nome) + '</b> <small style="color:var(--text-faint);">perguntada em ' + dataBR(dataLocalISO(new Date(x.s.em))) + '</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">' + htmlBotoesPreferencia(x.a.nome) + '</div></div>'; }).join('');
   return h + '</div>';
+}
+
+// ===== LISTAS POR PREFERÊNCIA + MENSAGEM COM MODELO (07/12) =====
+// Cada preferência vira uma lista com os nomes (abre com um clique). Dá pra mandar mensagem pra uma aluna ou pra lista
+// inteira, a partir de um modelo que vocês editam antes de mandar. Vai no grupo de suporte dela (ou no privado, se ainda
+// não tem grupo), pelo número de quem está logado, uma de cada vez com o intervalo anti-bloqueio. Mandou nas listas de
+// toda semana, a cada 15 dias ou quando ela precisar: conta como a conversa feita (sai das Conversas da semana).
+const LISTAS_PREF_CONTATO = [
+  { id: 'semanal', titulo: 'Toda semana' },
+  { id: 'quinzenal', titulo: 'A cada 15 dias' },
+  { id: 'quando_precisar', titulo: 'Quando ela precisar' },
+  { id: 'sem_resposta', titulo: 'Ainda sem resposta' }
+];
+const MODELOS_MENSAGEM_PREF = {
+  semanal: [
+    { titulo: 'Conversa da semana', texto: 'Oi {nome}! Passando pra saber como foi a tua semana de treino. Conseguiu fazer tudo? Me conta como tu tá se sentindo, se teve dificuldade em algum exercício e como estão a alimentação e o sono. Bora!' },
+    { titulo: 'Cargas e desconforto', texto: 'Buenas, {nome}! Hora da nossa conversa da semana: quantos treinos tu conseguiu fazer e como estão as cargas? Se sentiu algum desconforto, me conta aqui que a gente ajusta.' }
+  ],
+  quinzenal: [
+    { titulo: 'Conversa dos 15 dias', texto: 'Oi {nome}! Já faz uns 15 dias da nossa última conversa, então vim saber como tu tá. Como estão os treinos, a rotina e a alimentação? Teve alguma coisa que te travou nesses dias?' }
+  ],
+  quando_precisar: [
+    { titulo: 'Lembrete de que estamos aqui', texto: 'Oi {nome}! Só passando pra lembrar que a gente está aqui sempre que tu precisar, é só chamar neste grupo. E se tiver dúvida em algum exercício, manda um vídeo da execução que a gente confere. Bora pra cima!' }
+  ],
+  sem_resposta: [
+    { titulo: 'Perguntar de novo a preferência', pergunta: true, texto: '' }
+  ]
+};
+const MODELO_LIVRE_PREF = { titulo: 'Mensagem livre', texto: '' };
+let envioPref = null; // { lista: [nomes], categoria, modelo, texto, rodando, feitas: {}, erros: {} }
+
+function alunasDaListaDePreferencia(id, ativas, agora){
+  return (ativas || alunasParaEscolherTreino()).filter(function(a){
+    const s = situacaoPreferenciaContato(a, agora);
+    if(id === 'sem_resposta') return s.tipo === 'aguardando' || s.tipo === 'sem_resposta' || s.tipo === 'nao_perguntada';
+    return s.tipo === 'respondeu' && s.pref === id;
+  });
+}
+function htmlListasPorPreferencia(ativas, agora){
+  const nj = function(n){ return JSON.stringify(n).replace(/"/g, '&quot;'); };
+  return LISTAS_PREF_CONTATO.map(function(L){
+    const lista = alunasDaListaDePreferencia(L.id, ativas, agora);
+    return '<details class="pref-lista" style="border-top:1px solid var(--border);padding:8px 0;"><summary style="cursor:pointer;font-size:13px;font-weight:700;">' + L.titulo + ' (' + lista.length + ')</summary>' +
+      (lista.length ? '<button class="btn-secondary" style="width:auto;padding:6px 12px;margin:8px 0;font-size:12px;" onclick="abrirEnvioPorPreferencia(\'' + L.id + '\')">Mandar mensagem pras ' + lista.length + '</button>' +
+        lista.map(function(a){
+          const p = preferenciaContatoDaAluna(a);
+          const quando = p.respondidoEm ? 'respondeu em ' + dataBR(dataLocalISO(new Date(p.respondidoEm))) : (p.perguntadoEm ? 'perguntada em ' + dataBR(dataLocalISO(new Date(p.perguntadoEm))) : 'ainda não perguntada');
+          const ult = a.suporteUltimoContato ? ' · última conversa ' + dataBR(dataLocalISO(new Date(a.suporteUltimoContato))) : '';
+          return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--border);font-size:12.5px;"><span><b>' + escaparHtmlFicha(a.nome) + '</b><small style="display:block;color:var(--text-faint);">' + quando + ult + (gruposDeSuporte[a.nome] ? '' : ' · sem grupo ainda') + '</small></span>' +
+            '<span style="display:flex;gap:6px;"><button class="pg-b" onclick="openAlunaDetail(' + alunasPersonal.indexOf(a) + ')">Ficha</button><button class="pg-b" onclick="abrirEnvioPorPreferencia(\'' + L.id + '\',' + nj(a.nome) + ')">Mensagem</button></span></div>';
+        }).join('') : '<p class="txt" style="font-size:12px;margin:6px 0 0;">Ninguém nessa lista agora.</p>') + '</details>';
+  }).join('');
+}
+function abrirEnvioPorPreferencia(categoria, nome){
+  const nomes = nome ? [nome] : alunasDaListaDePreferencia(categoria).map(function(a){ return a.nome; });
+  if(!nomes.length) return false;
+  const modelos = MODELOS_MENSAGEM_PREF[categoria] || [];
+  envioPref = { lista: nomes, categoria: categoria, modelo: 0, texto: (modelos[0] || MODELO_LIVRE_PREF).texto, rodando: false, feitas: {}, erros: {} };
+  try { renderControleGrupos(); } catch(e){}
+  return true;
+}
+function escolherModeloPref(i){
+  if(!envioPref) return;
+  const modelos = (MODELOS_MENSAGEM_PREF[envioPref.categoria] || []).concat([MODELO_LIVRE_PREF]);
+  envioPref.modelo = Number(i) || 0; envioPref.texto = (modelos[envioPref.modelo] || MODELO_LIVRE_PREF).texto;
+  try { renderControleGrupos(); } catch(e){}
+}
+function fecharEnvioPorPreferencia(){ envioPref = null; try { renderControleGrupos(); } catch(e){} }
+function textoDoEnvioPref(nome){ return String(envioPref.texto || '').replace(/\{nome\}/g, String(nome).trim().split(/\s+/)[0]); }
+function htmlEnvioPorPreferencia(){
+  const e = envioPref;
+  if(!e) return '';
+  const modelos = (MODELOS_MENSAGEM_PREF[e.categoria] || []).concat([MODELO_LIVRE_PREF]);
+  const modelo = modelos[e.modelo] || MODELO_LIVRE_PREF;
+  const titulo = (LISTAS_PREF_CONTATO.find(function(L){ return L.id === e.categoria; }) || {}).titulo || '';
+  const n = e.lista.length, feitas = Object.keys(e.feitas).length;
+  return '<div class="info-box" style="margin:10px 0;border-color:rgba(221,182,115,0.45);">' +
+    '<p style="font-size:14px;font-weight:700;margin:0 0 4px;">Mensagem pra ' + (n === 1 ? escaparHtmlFicha(e.lista[0]) : n + ' alunas · ' + escaparHtmlFicha(titulo)) + '</p>' +
+    '<p class="txt" style="font-size:12px;margin:0 0 8px;">Vai no grupo de suporte de cada uma (ou no privado, se ainda não tem grupo), pelo seu número (' + escaparHtmlFicha(remetenteDoLogado()) + ')' + (n > 1 ? ', uma de cada vez, com intervalo' : '') + '.' + (e.categoria !== 'sem_resposta' ? ' Conta como a conversa feita.' : '') + '</p>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' + modelos.map(function(m, i){ return '<span class="chip' + (i === e.modelo ? ' active' : '') + '" style="cursor:pointer;" onclick="escolherModeloPref(' + i + ')">' + escaparHtmlFicha(m.titulo) + '</span>'; }).join('') + '</div>' +
+    (modelo.pergunta ? '<p class="txt" style="font-size:12.5px;margin:0 0 8px;white-space:pre-wrap;">' + escaparHtmlFicha(CONFIG_SUPORTE.pergunta.replace(/\{nome\}/g, 'Ana')) + '</p><p class="txt" style="font-size:11.5px;color:var(--text-faint);margin:0 0 8px;">A pergunta sai com o nome de cada uma e fica anotado que ela foi perguntada.</p>'
+      : '<textarea class="form-input" id="pref-envio-texto" rows="5" style="font-size:14px;" oninput="envioPref.texto=this.value">' + escaparHtmlFicha(e.texto) + '</textarea><p class="txt" style="font-size:11.5px;color:var(--text-faint);margin:4px 0 8px;">{nome} vira o primeiro nome de cada aluna.</p>') +
+    (n > 1 || Object.keys(e.erros).length ? '<div style="max-height:160px;overflow:auto;margin-bottom:8px;">' + e.lista.map(function(nm){ return '<div style="font-size:12px;padding:3px 0;">' + (e.feitas[nm] ? '✓ ' : (e.erros[nm] ? '✗ ' : '· ')) + escaparHtmlFicha(nm) + (e.erros[nm] ? ' <small style="color:#C9784A;">' + escaparHtmlFicha(e.erros[nm]) + '</small>' : '') + '</div>'; }).join('') + '</div>' : '') +
+    '<div style="display:flex;gap:10px;align-items:center;"><button class="btn-gold" style="width:auto;padding:9px 18px;"' + (e.rodando ? ' disabled' : '') + ' onclick="enviarPorPreferencia()">' + (e.rodando ? 'Enviando ' + feitas + ' de ' + n + '...' : (feitas ? 'Enviar de novo pras que faltaram' : 'Enviar')) + '</button>' +
+    '<a style="color:var(--text-faint);cursor:pointer;font-size:13px;" onclick="fecharEnvioPorPreferencia()">' + (feitas === n && n ? 'Fechar' : 'Cancelar') + '</a></div></div>';
+}
+async function enviarPorPreferencia(){
+  const e = envioPref; if(!e || e.rodando) return 0;
+  const modelos = (MODELOS_MENSAGEM_PREF[e.categoria] || []).concat([MODELO_LIVRE_PREF]);
+  const modelo = modelos[e.modelo] || MODELO_LIVRE_PREF;
+  if(!modelo.pergunta && !String(e.texto || '').trim()){ alert('Escreva a mensagem antes de enviar.'); return 0; }
+  const faltam = e.lista.filter(function(nm){ return !e.feitas[nm]; });
+  if(!faltam.length) return 0;
+  if(faltam.length > 1 && !confirm('Mandar pra ' + faltam.length + ' alunas, uma de cada vez, com intervalo entre elas?')) return 0;
+  e.rodando = true; try { renderControleGrupos(); } catch(x){}
+  let n = 0;
+  for(let i = 0; i < faltam.length; i++){
+    const nm = faltam[i], a = alunasPersonal.find(function(x){ return x.nome === nm; });
+    let ok = false, motivo = '';
+    try {
+      const g = grupoDeSuporteDaAluna(nm);
+      if(modelo.pergunta){
+        const r = g ? await perguntarPreferenciaNoGrupo(nm) : { ok: false, erro: 'sem grupo de suporte' };
+        ok = !!(r && r.ok !== false); motivo = r && r.erro;
+      } else if(g){
+        const r = await chamarFuncaoGrupos('mensagem', { remetente: remetenteDoLogado(), grupoId: g.grupo, texto: textoDoEnvioPref(nm) });
+        ok = !!(r && r.ok !== false); motivo = r && (r.erro || r.error);
+      } else if(a && a.telefone){
+        const r = await enviarWhatsApp(a.telefone, textoDoEnvioPref(nm));
+        ok = !!(r && r.sucesso); motivo = r && r.motivo;
+      } else motivo = 'sem grupo e sem telefone';
+    } catch(x){ motivo = String((x && x.message) || x); }
+    if(ok){
+      e.feitas[nm] = true; delete e.erros[nm]; n++;
+      if(a && e.categoria !== 'sem_resposta'){ // conta como a conversa da semana / dos 15 dias
+        a.suporteUltimoContato = new Date().toISOString();
+        a.suporteHistorico = a.suporteHistorico || [];
+        a.suporteHistorico.push({ data: a.suporteUltimoContato, resumo: 'Mensagem enviada: ' + modelo.titulo, por: NOME_PERSONAL_LOGADO || '' });
+        salvarPerfilAlunaNoSupabase(a.nome);
+      }
+    } else e.erros[nm] = motivo || 'não foi';
+    try { renderControleGrupos(); } catch(x){}
+    if(i < faltam.length - 1) await pausaEntreEnviosWhatsApp();
+  }
+  e.rodando = false; try { renderControleGrupos(); } catch(x){}
+  mostrarConfirmacaoSalvamento(n === faltam.length, n === faltam.length ? 'Mensagem enviada pra ' + n + (n === 1 ? ' aluna.' : ' alunas.') : n + ' de ' + faltam.length + ' enviadas. Veja na lista as que não foram.');
+  return n;
 }
 
 // ----- A conversa do grupo de suporte no app -----
@@ -12774,23 +12939,48 @@ function montarMensagemDeResposta(x, resposta){
   const sobre = x.tipo === 'duvida' ? 'a dúvida que você mandou no app' : 'o que você comentou no app' + (x.f.dia ? ' (' + String(x.f.dia).toLowerCase() + (quando ? ', ' + quando : '') + ')' : (quando ? ' (' + quando + ')' : ''));
   return 'Oi ' + primeiroNomeEnvio(x.aluna) + '! Sobre ' + sobre + ':\n_"' + trechoDoFeedback(x) + '"_\n\n' + String(resposta || '').trim();
 }
-function abrirRespostaWhatsApp(chave){
+// 26/11: quem já tem grupo de suporte recebe a resposta no grupo dela (pelo número de quem está logado, que está em
+// todos os grupos). Sem grupo ainda, vai no privado como antes. Dá pra trocar pro privado num clique.
+function grupoDeSuporteDaAluna(nome){ const g = gruposDeSuporte[nome]; return g && g.grupo && !g.teste ? g : null; }
+function remetenteDoLogado(){ return NOME_PERSONAL_LOGADO === 'Bianca' ? 'Bianca' : 'Thiago'; }
+function escolherDestinoResposta(destino){
+  if(!respostaWhatsAppAberta) return;
+  const x = itensFeedbackAlunas().find(function(i){ return i.chave === respostaWhatsAppAberta.chave; });
+  if(destino === 'grupo' && !(x && grupoDeSuporteDaAluna(x.aluna))) return;
+  const texto = (document.getElementById('resp-wpp-texto') || {}).value || '';
+  respostaWhatsAppAberta.destino = destino;
+  abrirRespostaWhatsApp(respostaWhatsAppAberta.chave, destino);
+  const campo = document.getElementById('resp-wpp-texto'); if(campo){ campo.value = texto; atualizarPreviaRespostaWhatsApp(); }
+}
+function abrirRespostaWhatsApp(chave, destinoForcado){
   const x = itensFeedbackAlunas().find(function(i){ return i.chave === chave; });
   if(!x) return false;
   const a = alunasPersonal.find(function(al){ return al.nome === x.aluna; });
-  respostaWhatsAppAberta = { chave: chave };
+  const g = grupoDeSuporteDaAluna(x.aluna);
+  const destino = destinoForcado || (g ? 'grupo' : 'privado');
+  respostaWhatsAppAberta = { chave: chave, destino: destino };
+  const situ = a ? situacaoSuporteDaAluna(a) : { tipo: 'sem' };
+  const naFila = !g && situ.tipo === 'fila' && situ.em ? ' (está na fila: ' + new Date(situ.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ')' : '';
+  const nomeGrupo = g ? (g.nome || nomeDoGrupoSuporteApp(x.aluna)) : '';
+  const htmlDestino = '<div style="display:flex;gap:8px;margin:0 0 12px;">' +
+    '<div class="et-lin" style="flex:1;cursor:' + (g ? 'pointer' : 'default') + ';border:1px solid ' + (destino === 'grupo' ? 'var(--gold)' : 'var(--border)') + ';border-radius:12px;padding:9px 11px;' + (g ? '' : 'opacity:.45;') + '"' + (g ? ' onclick="escolherDestinoResposta(\'grupo\')"' : '') + '><span><b>Grupo de suporte</b><small style="display:block;">' + (g ? escaparHtmlFicha(nomeGrupo) : 'ainda não criado') + '</small></span></div>' +
+    '<div class="et-lin" style="flex:1;cursor:pointer;border:1px solid ' + (destino === 'privado' ? 'var(--gold)' : 'var(--border)') + ';border-radius:12px;padding:9px 11px;" onclick="escolherDestinoResposta(\'privado\')"><span><b>WhatsApp individual</b><small style="display:block;">privado dela</small></span></div></div>';
   let el = document.getElementById('modal-resposta-wpp');
   if(!el){ el = document.createElement('div'); el.id = 'modal-resposta-wpp'; el.className = 'resp-wpp-fundo'; document.body.appendChild(el); }
   el.style.display = 'flex';
+  const podeEnviar = destino === 'grupo' ? !!g : !!(a && a.telefone);
   el.innerHTML = '<div class="resp-wpp">' +
-    '<p class="resp-tit">Responder ' + escaparHtmlFicha(primeiroNomeEnvio(x.aluna)) + ' no WhatsApp</p>' +
-    '<p class="resp-sub">' + (a && a.telefone ? 'Ela recebe a mensagem dela citada e a sua resposta. Sai pelo seu WhatsApp (' + escaparHtmlFicha(NOME_PERSONAL_LOGADO || '') + ').' : '<b style="color:#E2A33D;">Ela não tem telefone cadastrado na ficha.</b>') + '</p>' +
+    '<p class="resp-tit">Responder ' + escaparHtmlFicha(primeiroNomeEnvio(x.aluna)) + (destino === 'grupo' ? ' no grupo dela' : ' no WhatsApp') + '</p>' +
+    (destino === 'grupo' ? '<p class="resp-sub">Vai no grupo "' + escaparHtmlFicha(nomeGrupo) + '", pelo seu número (' + escaparHtmlFicha(remetenteDoLogado()) + '). Ela recebe a mensagem dela citada e a sua resposta, e a equipe acompanha.</p>'
+      : (!g ? '<p class="resp-sub" style="color:#E2A33D;">Ela ainda não tem grupo de suporte' + naFila + '. Por enquanto vai no privado dela.</p>' : '') +
+        '<p class="resp-sub">' + (a && a.telefone ? 'Ela recebe a mensagem dela citada e a sua resposta. Sai pelo seu WhatsApp (' + escaparHtmlFicha(NOME_PERSONAL_LOGADO || '') + ').' : '<b style="color:#E2A33D;">Ela não tem telefone cadastrado na ficha.</b>') + '</p>') +
+    htmlDestino +
     '<div class="resp-cit">"' + escaparHtmlFicha(trechoDoFeedback(x)) + '"</div>' +
     '<textarea class="form-input" id="resp-wpp-texto" rows="4" placeholder="Escreva a sua resposta..." oninput="atualizarPreviaRespostaWhatsApp()"></textarea>' +
-    '<p class="resp-sub" style="margin:10px 0 4px;">Como chega pra ela</p><div class="resp-previa" id="resp-wpp-previa"></div>' +
+    '<p class="resp-sub" style="margin:10px 0 4px;">' + (destino === 'grupo' ? 'Como chega no grupo' : 'Como chega pra ela') + '</p><div class="resp-previa" id="resp-wpp-previa"></div>' +
     '<label class="resp-marca"><input type="checkbox" id="resp-wpp-lido" checked> ' + (x.tipo === 'duvida' ? 'Marcar como respondida ao enviar' : 'Marcar como lido ao enviar') + '</label>' +
     '<div class="resp-rod"><button class="fb-bt" onclick="fecharRespostaWhatsApp()">Cancelar</button>' +
-    '<button class="fb-bt wpp" id="resp-wpp-enviar" onclick="enviarRespostaWhatsApp()"' + (a && a.telefone ? '' : ' disabled') + '>Enviar pelo WhatsApp</button></div></div>';
+    '<button class="fb-bt wpp" id="resp-wpp-enviar" onclick="enviarRespostaWhatsApp()"' + (podeEnviar ? '' : ' disabled') + '>' + (destino === 'grupo' ? 'Enviar no grupo' : 'Enviar pelo WhatsApp') + '</button></div></div>';
   atualizarPreviaRespostaWhatsApp();
   return true;
 }
@@ -12815,23 +13005,30 @@ async function enviarRespostaWhatsApp(){
   const resposta = String((campo && campo.value) || '').trim();
   if(!x || !a) return false;
   if(!resposta){ alert('Escreva a resposta antes de enviar.'); return false; }
-  if(!a.telefone){ alert('Ela não tem telefone cadastrado na ficha.'); return false; }
+  const g = grupoDeSuporteDaAluna(a.nome);
+  const noGrupo = respostaWhatsAppAberta.destino === 'grupo' && !!g;
+  if(!noGrupo && !a.telefone){ alert('Ela não tem telefone cadastrado na ficha.'); return false; }
   const marcarLido = !!(document.getElementById('resp-wpp-lido') || {}).checked;
   const botao = document.getElementById('resp-wpp-enviar');
+  const rotulo = noGrupo ? 'Enviar no grupo' : 'Enviar pelo WhatsApp';
   if(botao){ botao.disabled = true; botao.textContent = 'Enviando...'; }
-  const saida = await enviarWhatsApp(a.telefone, montarMensagemDeResposta(x, resposta));
+  let saida;
+  if(noGrupo){
+    const r = await chamarFuncaoGrupos('mensagem', { remetente: remetenteDoLogado(), grupoId: g.grupo, texto: montarMensagemDeResposta(x, resposta) });
+    saida = { sucesso: !!(r && r.ok !== false), motivo: r && (r.erro || r.error) };
+  } else saida = await enviarWhatsApp(a.telefone, montarMensagemDeResposta(x, resposta));
   if(!saida || !saida.sucesso){
-    if(botao){ botao.disabled = false; botao.textContent = 'Enviar pelo WhatsApp'; }
-    mostrarConfirmacaoSalvamento(false, 'Não consegui enviar pro WhatsApp dela: ' + ((saida && saida.motivo) || 'motivo não informado'));
+    if(botao){ botao.disabled = false; botao.textContent = rotulo; }
+    mostrarConfirmacaoSalvamento(false, 'Não consegui enviar ' + (noGrupo ? 'no grupo dela' : 'pro WhatsApp dela') + ': ' + ((saida && saida.motivo) || 'motivo não informado'));
     return false;
   }
-  const registro = { chaveFeedback: chave, aluna: a.nome, texto: resposta, por: NOME_PERSONAL_LOGADO || '', em: new Date().toISOString() };
+  const registro = { chaveFeedback: chave, aluna: a.nome, texto: resposta, por: NOME_PERSONAL_LOGADO || '', em: new Date().toISOString(), onde: noGrupo ? 'grupo' : 'privado' };
   const id = 'resp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   respostasFeedback.push(Object.assign({ id: id }, registro));
   salvarCatalogoPersonalConferindo('resposta_feedback', id, registro);
   fecharRespostaWhatsApp();
   if(marcarLido) marcarFeedbackAlunaLido(chave); else renderFeedbackAlunas();
-  mostrarConfirmacaoSalvamento(true, 'Resposta enviada pro WhatsApp da ' + primeiroNomeEnvio(a.nome) + '.');
+  mostrarConfirmacaoSalvamento(true, noGrupo ? 'Resposta enviada no grupo da ' + primeiroNomeEnvio(a.nome) + '.' : 'Resposta enviada pro WhatsApp da ' + primeiroNomeEnvio(a.nome) + '.');
   return true;
 }
 
@@ -13283,6 +13480,7 @@ async function outrasFichasNaMesmaConta(authId, email){
 }
 
 async function sincronizarTreinoComSupabase(a, opcoes){
+  try { atualizarExerciciosDesde(a); salvarPerfilAlunaNoSupabase(a.nome); } catch(e){} // 30/11: desde quando cada exercício está no treino
   if(!supabaseClient){ mostrarConfirmacaoSalvamento(false, 'Sem conexão com o Supabase agora.'); return { ok: false, motivo: 'sem conexão' }; }
   if(!(await garantirSessaoValida())){ mostrarConfirmacaoSalvamento(false, 'Sessão inválida — o ajuste não foi salvo. Entra de novo.'); return { ok: false, motivo: 'sessão inválida' }; }
   if(!a.email){ mostrarConfirmacaoSalvamento(false, 'Essa aluna não tem e-mail cadastrado, não dá pra salvar no banco.'); return { ok: false, motivo: 'sem e-mail' }; }
@@ -13398,7 +13596,8 @@ function montarDadosExtrasDaAluna(a){
     regressao: a.regressao || null, // regressão ativa (motivo, região, nível, até quando)
     treinoAntesDaRegressao: a.treinoAntesDaRegressao || null, // pra desfazer a regressão
     historicoRegressoes: a.historicoRegressoes || [],
-    voltaDeVersao: a.voltaDeVersao || null, // 25/11: voltou pra um treino arquivado (de qual, quando, quem, motivo)
+    voltaDeVersao: a.voltaDeVersao || null,
+    exerciciosDesde: a.exerciciosDesde || {}, // 30/11: data em que cada exercício entrou no treino (troca por tempo) // 25/11: voltou pra um treino arquivado (de qual, quando, quem, motivo)
     composicaoHistorico: a.composicaoHistorico || [],
     pesoHistorico: a.pesoHistorico || [],
     // Peso e altura iniciais (e o IMC calculado deles) nunca eram salvos: ao carregar alunas do banco o app
@@ -14053,11 +14252,45 @@ const REGRAS_PROG = {
   escalaDesconfortoAberto: 7, diasDesconfortoAberto: 14 // J2 "desconforto aberto" (proposta: 7 ou mais nos últimos 14 dias)
 };
 const METODO_PROG = { restPause: 'Restpause', drop: 'Dropset', piramide: 'Pirâmide crescente' };
+// 30/11: troca por tempo. Exercício no treino há 2 meses ou mais pode dar lugar ao próximo (ou, se tiver espaço e ela for
+// intermediária ou avançada, ganhar mais um da escada); com 3 meses ou mais passa na frente das outras trocas.
+const TEMPO_TROCA_PROG = { minimoDias: 60, maximoDias: 90, maxExerciciosNoDia: 7 };
+const IDADE_SENTA_E_LEVANTA = 58; // idosa: o agachamento começa no senta e levanta
+// Recado que a aluna vê no exercício que mudou
+const RECADOS_TROCA_PROG = {
+  subiu: 'Tu evoluiu! Foi liberado um exercício novo pra ti. Agora a gente começa as progressões e a melhora da técnica nele.',
+  adicionado: 'Tu evoluiu! Entrou mais um exercício no teu treino, somando com o que tu já faz. Agora a gente começa as progressões e a melhora da técnica nele.',
+  conhecido: 'Esse exercício tu já conhece, e a carga que tu usava já está sugerida. Ele volta pra esse novo momento da tua estratégia.',
+  lado: 'Exercício novo, mesma dificuldade: um estímulo diferente pro mesmo músculo.',
+  desconforto: 'Trocamos pra cuidar do desconforto que tu relatou. Se ainda incomodar, nos avisa no grupo.'
+};
+function diasNoTreinoProg(a, nome, agora){
+  const desde = a && a.exerciciosDesde && a.exerciciosDesde[nomeLimpoDoExercicio(nome)];
+  if(!desde) return null;
+  const t = new Date(desde).getTime();
+  return isNaN(t) ? null : Math.floor(((agora || Date.now()) - t) / 864e5);
+}
+// Guarda desde quando cada exercício está no treino (nome novo ganha a data de hoje; o que saiu some do mapa)
+function atualizarExerciciosDesde(a, agora){
+  if(!a || !a.treinoAtual) return;
+  const antes = a.exerciciosDesde || {}, novo = {}, hoje = new Date(agora || Date.now()).toISOString();
+  (a.treinoAtual.dias || []).forEach(function(d){ if(!d || d.descanso) return; (d.ex || []).forEach(function(l){ extrairTodosNomesDeLinha(l).forEach(function(n){ const k = nomeLimpoDoExercicio(n); if(k && !novo[k]) novo[k] = antes[k] || hoje; }); }); });
+  a.exerciciosDesde = novo;
+}
+function idadeDaAlunaProg(a){
+  if(a && a.dataNascimento){ const n = new Date(a.dataNascimento); if(!isNaN(n.getTime())){ const h = new Date(); let i = h.getFullYear() - n.getFullYear(); if(h.getMonth() < n.getMonth() || (h.getMonth() === n.getMonth() && h.getDate() < n.getDate())) i--; return i; } }
+  const i = parseInt(a && a.idade, 10);
+  return isNaN(i) ? null : i;
+}
+function ehEscadaDoLegProg(nome){ const e = escadaDoExercicioProg(nome); return !!e && e.escada.nome === 'Leg press'; }
 
 // D1 a D15 e I6: as escadas que você aprovou (do mais simples pro mais complexo). Degrau sem exercício no banco é pulado.
 const ESCADAS_PROG = [
-  { nome: 'Agachamento', degraus: [/^AGACHAMENTO HACK/, /^AGACHAMENTO GUIADO/, /^AGACHAMENTO SQUAT$/, /^AGACHAMENTO LIVRE$/, /^AGACHAMENTO FRONTAL$/] },
-  { nome: 'Leg press', degraus: [/^LEG PRESS 45/, /^LEG (PRESS )?HORIZONTAL/, /^LEG .*UNI/] },
+  // 30/11 (Thiago): senta e levanta (idosa ou muito iniciante), peso corporal (iniciante), sumô com halter, hack, guiado,
+  // squat ou frontal (mesmo nível), livre. Dá pra ter mais de um da escada no mesmo treino (ex.: hack e squat).
+  { nome: 'Agachamento', degraus: [/^SENTA E LEVANTA$/, /^AGACHAMENTO (PC|COM PESO (DO )?CORPO|PESO (DO )?CORPO(RAL)?)$/, /^AGACHAMENTO SUMO COM (HALTER|PESO)/, /^AGACHAMENTO HACK/, /^AGACHAMENTO GUIADO/, /^AGACHAMENTO SQUAT$|^AGACHAMENTO FRONTAL( NO SQUAT| COM (BARRA|HALTER)|$)/, /^AGACHAMENTO LIVRE$/] },
+  // 30/11: o 45 e o horizontal são o mesmo nível; o degrau acima é o unilateral, só depois de passar por um método
+  { nome: 'Leg press', degraus: [/^LEG PRESS 45|^LEG (PRESS )?HORIZONTAL/, /^LEG .*UNI/] },
   { nome: 'Afundo', degraus: [/^AFUNDO$/, /RECUO/, /^AFUNDO COM HALTERES/, /^AFUNDO (GUIADO|NA BARRA GUIADA)/, /^AGACHAMENTO BULGARO$/, /BULGARO .*CONTRALATERAL/, /BULGARO GUIADO/] },
   { nome: 'Extensão de quadril', degraus: [/^EXTENSAO DE QUADRIL NA MAQUINA$/, /^EXTENSAO DE QUADRIL NA POLIA (- |COM )TRONCO INCLINADO/, /BANCO ROMANO/] },
   { nome: 'Glúteo médio', degraus: [/^CADEIRA ABDUTORA$/, /^CADEIRA ABDUTORA.*TRONCO (A|INCLINADO A) FRENTE/] }, // lote 1: a em pé trabalha outra porção, não é degrau
@@ -14066,7 +14299,9 @@ const ESCADAS_PROG = [
   { nome: 'Stiff', degraus: [/^STIFF NA MAQUINA/, /^STIFF COM HALTERES/, /^STIFF( COM BARRA)?$/, /^STIFF UNI(LATERAL)? COM (APOIO|HALTERES)/, /^STIFF UNI(LATERAL)? SEM APOIO/] },
   { nome: 'Terra', degraus: [/^TERRA SUMO NA MAQUINA/, /^TERRA SUMO COM BARRA/, /^LEVANTAMENTO TERRA( COM BARRA)?$/] },
   { nome: 'Puxada', degraus: [/^PUXADA (ABERTA|FRONTAL ABERTA) ARTICULADA/, /^PUXADA ABERTA FRONTAL$/, /^PUXADA COM TRIANGULO/, /^PUXADA FRONTAL BARRA FIXA/] },
-  { nome: 'Remada', degraus: [/^REMADA (ARTICULAR FECHADA|FECHADA ARTICULAR)/, /^REMADA BAIXA$/, /^REMADA (CURVADA ABERTA|ABE CURV C BARRA)$/, /^REMADA UNILATERAL COM HALTERES/] },
+  // 30/11 (Thiago): baixa, aberta na polia, com apoio (aberta ou fechada, máquina), e no topo curvada com barra e/ou
+  // unilateral com halter (mesmo nível; a unilateral fica pra intermediária e avançada pelas regras de iniciante)
+  { nome: 'Remada', degraus: [/^REMADA BAIXA( NEUTRA)?$/, /^REMADA ABERTA (NA )?POLIA$/, /^REMADA (ABERTA|FECHADA) COM APOIO|^REMADA ARTICULAR (ABERTA|FECHADA)|^REMADA FECHADA ARTICULAR/, /^REMADA (CURVADA ABERTA|ABE CURV C BARRA|ABERTA COM BARRA|FECHADA CURVADA)$|^REMADA UNI(LATERAL)? COM HALTERES/] },
   { nome: 'Supino reto', degraus: [/^SUPINO RETO (NA MAQUINA|ARTICULAR)/, /^SUPINO RETO COM HALTERES/, /^SUPINO RETO COM BARRA$/] },
   { nome: 'Supino inclinado', degraus: [/^SUPINO INCLINADO (NA MAQUINA|ARTICULAR)/, /^SUPINO INCLINADO (COM )?HALTERES/, /^SUPINO INCLINADO COM BARRA/] },
   { nome: 'Desenvolvimento', degraus: [/^DESENVOLVIMENTO FRONTAL (COM )?HALTERES/, /^DESENVOLVIMENTO FRONTAL NA MAQUINA/, /^DESENVOLVIMENTO FRONTAL GUIAD/, /^DESENVOLVIMENTO FRONTAL COM BARRA/] },
@@ -14246,7 +14481,7 @@ function candidatosDaTrocaProg(a, nomeAtual, modo, ctx){
   let lista = [];
   const esc = escadaDoExercicioProg(nomeAtual);
   if(esc && !casa && modo !== 'grupo'){
-    const alvo = modo === 'acima' ? [esc.degrau + 1].concat(nivel === 'Avançado' ? [esc.degrau + 2] : []) : (modo === 'abaixo' ? [esc.degrau - 1] : [esc.degrau]);
+    const alvo = modo === 'acima' ? [esc.degrau + 1, esc.degrau + 2] : (modo === 'abaixo' ? [esc.degrau - 1] : [esc.degrau]); // 30/11: degrau que não serve pro nível dela é pulado
     for(let i = 0; i < alvo.length && !lista.length; i++){
       const re = esc.escada.degraus[alvo[i]];
       if(re) lista = exerciciosBanco.filter(function(e){ return re.test(nomeLimpoDoExercicio(e.nome)) && passa(e); });
@@ -14328,6 +14563,8 @@ function planejarProgressaoPelasRegras(a, agora, opcoes){
   const mudancas = [], semRegistro = [], entraram = [], sairam = [];
   let comBoaProgressao = 0, comDado = 0;
   const diasNovos = JSON.parse(JSON.stringify(a.treinoAtual.dias));
+  diasNovos.forEach(function(d){ if(d) delete d.recados; }); // o recado vale só pra versão em que o exercício mudou
+  const renovados = [];
   if(forcar) mudancas.push({ dia: '', tipo: 'aviso', antes: '', depois: '', motivo: 'Pelas regras ela ficaria de fora (' + situacao.motivo + '), mas você abriu a progressão dela: segue com as regras.' });
   if(intensidadeAlta) mudancas.push({ dia: '', tipo: 'aviso', antes: '', depois: '', motivo: 'Intensidade 9 ou 10 nos dois últimos treinos: essa progressão segura (só a carga continua subindo), sem troca, método nem série a mais (I4)' });
   if(intensidadeBaixa) mudancas.push({ dia: '', tipo: 'aviso', antes: '', depois: '', motivo: 'Intensidade 5 ou menos nos dois últimos treinos: progride mais rápido, com uma troca a mais por treino e "subiu pouco" contando como "subiu" (I3)' });
@@ -14376,18 +14613,31 @@ function planejarProgressaoPelasRegras(a, agora, opcoes){
       if(/JOELHO/i.test(String(a.restricoes || '')) && ((ex && ehExercicioPliometrico(ex)) || /PLIOM|AFUNDO|BULGARO|PASSADA|AVANCO|STEP/.test(lp))) return Object.assign(base, { acao: 'trocar', modo: 'lado', obrigatorio: true, prioridade: 100, motivo: 'Queixa no joelho: sai pliométrico, afundo, passada, step e búlgaro (A6)' });
       if(desc) return Object.assign(base, { acao: 'trocar', maisFacil: true, modo: (desc.escalaDesconforto || 0) >= REGRAS_PROG.escalaDesconfortoVoltaDegrau ? 'abaixo' : 'lado', obrigatorio: true, prioridade: 100, motivo: 'Desconforto ' + (desc.escalaDesconforto || '?') + '/10 nas últimas 4 semanas (A13' + ((desc.escalaDesconforto || 0) >= REGRAS_PROG.escalaDesconfortoVoltaDegrau ? ', C4: um degrau abaixo' : '') + ')' });
       if(intensidadeAlta) return Object.assign(base, { acao: 'manter', motivo: 'Intensidade 9 ou 10 nos últimos treinos: segura essa progressão (I4)' });
+      const pelaCarga = decidirPelaCarga();
+      // 30/11: troca por tempo (2 a 3 meses no treino), independente da carga. Se não der pra trocar, segue o que a carga pediu.
+      const tempo = diasNoTreinoProg(a, p.nome, agora);
+      if(tempo !== null && tempo >= TEMPO_TROCA_PROG.minimoDias){
+        const escAtual = escadaDoExercicioProg(p.nome);
+        const modoTempo = escAtual && !(ehEscadaDoLegProg(p.nome) && !base.temMetodo) ? 'acima' : 'lado';
+        return Object.assign({}, base, { acao: 'tempo', modo: modoTempo, prioridade: tempo >= TEMPO_TROCA_PROG.maximoDias ? 90 + tempo / 100 : 30 + tempo / 100,
+          motivo: 'Está no treino há ' + Math.round(tempo / 30) + (Math.round(tempo / 30) === 1 ? ' mês' : ' meses') + ': hora de um estímulo novo (troca a cada 2 a 3 meses)', depois: pelaCarga });
+      }
+      return pelaCarga;
+      function decidirPelaCarga(){
       if(carga.tipo === 'sem_registro'){ semRegistro.push(p.nome); return Object.assign(base, { acao: 'manter', motivo: 'Só ' + carga.registros + ' registro(s) de carga: mantém, não troca no escuro (B10)' }); }
       if(carga.tipo === 'caiu' && carga.queda >= REGRAS_PROG.quedaQueTiraSerie) return Object.assign(base, { acao: 'menos_serie', motivo: 'A carga caiu ' + Math.round(carga.queda * 100) + '%' + pct + ': mantém, sem método' + (ehEnfase ? ' (ênfase não perde série, H3)' : ' e uma série a menos (B8, queda de 40% ou mais)') });
       if(carga.tipo === 'caiu') return Object.assign(base, { acao: 'manter_informa', motivo: 'A carga caiu pouco' + pct + ': mantém tudo, sem método novo (B8: só tira série com queda de 40% ou mais)' });
       if(nivel === 'Iniciante' && (carga.tipo === 'muito' || carga.tipo === 'significativa')) return Object.assign(base, { acao: 'mais_serie', motivo: 'Subiu bem' + pct + ': iniciante mantém o exercício e sobe a faixa de séries (B5)' });
       const tipo = intensidadeBaixa && carga.tipo === 'pequena' ? 'significativa' : carga.tipo;
       if(tipo !== carga.tipo) pct += ', e a intensidade está baixa, então conta como subiu (I3)';
+      if(tipo === 'muito' && ehEscadaDoLegProg(p.nome) && !base.temMetodo) return Object.assign(base, { acao: 'metodo', tipoCarga: 'significativa', prioridade: (ehEnfase ? 50 : 10) + carga.ganho, motivo: 'Subiu muito' + pct + ': no leg, antes do unilateral ele passa por um método (30/11)' });
       if(tipo === 'muito') return Object.assign(base, { acao: 'trocar', modo: 'acima', prioridade: (ehEnfase ? 50 : 10) + carga.ganho, motivo: 'Subiu muito' + pct + ': um degrau mais complexo (B4, C2' + (ehEnfase ? ', H1: ênfase primeiro' : '') + ')', senao: 'metodo' });
       if(tipo === 'significativa') return Object.assign(base, { acao: 'metodo', tipoCarga: tipo, prioridade: (ehEnfase ? 50 : 10) + carga.ganho, motivo: 'Subiu' + pct + ': mantém e ganha método, que já conta como progressão (E16)' });
       if(tipo === 'pequena') return Object.assign(base, { acao: 'metodo', tipoCarga: tipo, prioridade: (ehEnfase ? 50 : 10) + carga.ganho, motivo: 'Subiu pouco' + pct + ': mantém e ganha método' });
       // estagnou (lote 1: não troca; ganha método se o exercício aceita, senão fica)
       if(base.temMetodo) return Object.assign(base, { acao: 'manter_informa', motivo: 'Carga parada' + pct + ' e já tem método: fica como está' });
       return Object.assign(base, { acao: 'metodo', tipoCarga: 'estagnou', prioridade: ehEnfase ? 40 : 5, motivo: 'Carga parada' + pct + ': método pra subir a intensidade (C5, B7)', senao: 'manter' });
+      }
     });
 
     // 2) limites do treino: trocas (F9 a F11, G3, A12, A16) e métodos (E10 a E12, H2)
@@ -14414,7 +14664,32 @@ function planejarProgressaoPelasRegras(a, agora, opcoes){
       trocas++;
       entraram.push(nomeLimpoDoExercicio(novo.nome)); sairam.push(nomeLimpoDoExercicio(x.p.nome));
       mudancas.push({ dia: d.n, tipo: modo === 'acima' ? 'degrau' : (modo === 'abaixo' ? 'degrau_abaixo' : 'troca'), antes: x.p.nome, depois: novo.nome, motivo: motivo || x.motivo });
+      marcarRecado(novo.nome, x.maisFacil ? 'desconforto' : (modo === 'acima' ? 'subiu' : (jaFezProg(novo.nome) ? 'conhecido' : 'lado')));
       return 'ok';
+    };
+    // 30/11: recado pra aluna no exercício que mudou (pelo nome, pra não desencontrar se a ordem mudar)
+    const jaFezProg = function(nome){ return registrosDoExercicioProg(a, prog, nome).length > 0; };
+    const marcarRecado = function(nome, tipo){ d.recados = d.recados || {}; d.recados[nomeLimpoDoExercicio(nome)] = { tipo: tipo, texto: RECADOS_TROCA_PROG[tipo] }; };
+    // Adição por tempo: entra o próximo da escada e o de agora fica (só intermediária e avançada, com espaço no dia)
+    const adicoes = [];
+    const seriesDoGrupoNaSemana = function(grupo){ let t = 0; diasNovos.forEach(function(dd){ if(!dd || dd.descanso) return; (dd.ex || []).forEach(function(l){ const q = partesDaLinhaProg(l); if(!q.combo && q.series && grupoDoExercicioProg(buscarExercicioNoBanco(q.nome)) === grupo) t += q.series; }); }); adicoes.forEach(function(ad){ if(ad.grupo === grupo) t += ad.series; }); return t; };
+    const tentarAdicao = function(x){
+      if(nivel === 'Iniciante' || x.modo !== 'acima' || trocas >= maxTrocas) return false;
+      const noDia = d.ex.filter(function(l){ return !partesDaLinhaProg(l).combo; }).length + adicoes.length;
+      if(noDia >= TEMPO_TROCA_PROG.maxExerciciosNoDia) return false;
+      const s = x.p.series ? Math.min(faixaSeries[1], Math.max(faixaSeries[0], x.p.series)) : faixaSeries[0];
+      if(x.ehEnfase && seriesDoGrupoNaSemana(x.grupo) + s > REGRAS_PROG.tetoSeriesEnfase[nivel]) return false;
+      ctx.maisFacil = false;
+      const novo = escolherCandidatoProg(a, x.p.nome, candidatosDaTrocaProg(a, x.p.nome, 'acima', ctx));
+      if(!novo) return false;
+      adicoes.push({ i: x.i, linha: montarLinhaProg(novo.nome, s, x.p.resto, x.p.volume), grupo: x.grupo, series: s });
+      ctx.noDia[nomeLimpoDoExercicio(novo.nome)] = true; ctx.padroesNoDia[obterPalavraChaveMovimento(novo.nome)] = true;
+      trocas++;
+      entraram.push(nomeLimpoDoExercicio(novo.nome));
+      renovados.push(nomeLimpoDoExercicio(x.p.nome)); // o de agora recomeça a contar o tempo
+      mudancas.push({ dia: d.n, tipo: 'adicao', antes: x.p.nome, depois: novo.nome, motivo: x.motivo + ': ela tem espaço no dia, então entra mais um da escada e o ' + capitalizarNomeExercicio(x.p.nome) + ' continua' });
+      marcarRecado(novo.nome, 'adicionado');
+      return true;
     };
     const aplicarMetodo = function(x, tipoCarga, motivo){
       if(x.temMetodo) return 'ja_tem';
@@ -14427,7 +14702,15 @@ function planejarProgressaoPelasRegras(a, agora, opcoes){
       mudancas.push({ dia: d.n, tipo: 'metodo', antes: x.p.nome, depois: x.p.nome + ' + ' + textoDoMetodoProg(m), motivo: (motivo || x.motivo) + ' → ' + porque });
       return 'ok';
     };
-    ordem.forEach(function(x){
+    const processar = function(x){
+      if(x.acao === 'tempo'){
+        if(tentarAdicao(x)) return;
+        let r = aplicarTroca(x, x.modo);
+        if(r === 'sem_opcao' && x.modo === 'acima') r = aplicarTroca(x, 'lado');
+        if(r === 'ok') return;
+        if(x.depois) processar(Object.assign({}, x.depois, { i: x.i, p: x.p }));
+        return;
+      }
       if(x.acao === 'trocar'){
         const r = aplicarTroca(x, x.modo);
         if(r === 'ok') return;
@@ -14448,6 +14731,14 @@ function planejarProgressaoPelasRegras(a, agora, opcoes){
         if(x.p.series && x.p.series < faixaSeries[1]){ d.ex[x.i] = montarLinhaProg(x.p.nome, x.p.series + 1, x.p.resto); mudancas.push({ dia: d.n, tipo: 'mais_serie', antes: x.p.nome, depois: d.ex[x.i], motivo: x.motivo }); }
         else mudancas.push({ dia: d.n, tipo: 'mantem', antes: x.p.nome, depois: x.p.nome, motivo: x.motivo.replace('sobe a faixa de séries', 'já está no topo da faixa de séries') });
       }
+    };
+    ordem.forEach(processar);
+    // as adições entram logo depois do exercício que continua; os métodos dos de baixo descem junto
+    adicoes.sort(function(x, y){ return y.i - x.i; }).forEach(function(ad){
+      d.ex.splice(ad.i + 1, 0, ad.linha);
+      const novos = {};
+      Object.keys(d.metodos || {}).forEach(function(k){ const n = parseInt(k, 10); novos[n > ad.i ? n + 1 : n] = d.metodos[k]; });
+      d.metodos = novos;
     });
   });
 
@@ -14493,6 +14784,7 @@ function planejarProgressaoPelasRegras(a, agora, opcoes){
   return {
     aluna: a.nome, entra: true, nivel: nivel, dias: diasNovos, mudancas: mudancas, semRegistro: semRegistro,
     sugerirSubirNivel: comDado >= 4 && comBoaProgressao > comDado / 2 && nivel !== 'Avançado', // B13: pronta pra subir de fase (você decide)
+    renovados: renovados,
     memoria: { numero: (memoria.numero || 0) + 1, fracSegundo: grupoSegundo ? novaFrac : 0, ultima: { em: new Date(agora).toISOString(), entraram: entraram, sairam: sairam } }
   };
 }
@@ -14837,8 +15129,25 @@ function ajustarTreinoGeradoAsRegras(a, diasSemana){
       const n = Math.min(faixa[1], Math.max(faixa[0], p.series));
       return n === p.series ? l : montarLinhaProg(p.nome, n, p.resto);
     });
+    // 30/11: iniciante começa a escada do agachamento no peso corporal; com 58 anos ou mais, no senta e levanta.
+    // Vale pro primeiro agachamento da escada no dia (os outros ficam como o gerador montou).
+    if(nivel === 'Iniciante' && a && a.ambienteTreino !== 'Casa') trocarPeloInicioDaEscada(a, d);
   });
   return diasSemana;
+}
+function trocarPeloInicioDaEscada(a, d){
+  const inicio = (idadeDaAlunaProg(a) || 0) >= IDADE_SENTA_E_LEVANTA ? 0 : 1;
+  const k = d.ex.findIndex(function(l){ const p = partesDaLinhaProg(l); if(p.combo) return false; const e = escadaDoExercicioProg(p.nome); return !!e && e.escada.nome === 'Agachamento'; });
+  if(k === -1) return false;
+  const p = partesDaLinhaProg(d.ex[k]), esc = escadaDoExercicioProg(p.nome);
+  if(esc.degrau <= inicio) return false;
+  const noDia = {}; d.ex.forEach(function(l){ extrairTodosNomesDeLinha(l).forEach(function(n){ noDia[nomeLimpoDoExercicio(n)] = true; }); });
+  const re = esc.escada.degraus[inicio];
+  const alvo = exerciciosBanco.filter(function(e){ return re.test(nomeLimpoDoExercicio(e.nome)) && exercicioPodeSerPrescrito(e) && !noDia[nomeLimpoDoExercicio(e.nome)]; })
+    .sort(function(x, y){ return (y.video ? 1 : 0) - (x.video ? 1 : 0) || x.nome.localeCompare(y.nome, 'pt-BR'); })[0];
+  if(!alvo) return false;
+  d.ex[k] = montarLinhaProg(alvo.nome, p.series, p.resto, p.volume);
+  return true;
 }
 function planoDaProgressaoNaTela(a){
   if(!a || !a.treinoAtual || !(a.treinoAtual.dias || []).some(function(d){ return d && !d.descanso && (d.ex || []).length; })) return null;
@@ -15241,6 +15550,8 @@ async function construirEAtribuirTreino(nomeAluna, opcoes){
   a.treinoAtual = { fase: rotuloFaseParaAluna(a), volume: usarPlano ? 'Progredido pelas suas regras' : 'Gerado automaticamente, revise antes de confirmar', dias: normalizarDiasComExercicio(semanaComNome) };
   if(usarPlano){
     a.regrasProgressao = plano.memoria;
+    // 30/11: quem ganhou um exercício a mais por tempo recomeça a contar a partir de hoje
+    if(plano.renovados && plano.renovados.length){ a.exerciciosDesde = a.exerciciosDesde || {}; plano.renovados.forEach(function(n){ a.exerciciosDesde[n] = new Date().toISOString(); }); }
     // J3: a nota "última progressão" que fica no treino dela (o que mudou e por quê)
     a.ultimaProgressao = { em: new Date().toISOString(), por: (typeof NOME_PERSONAL_LOGADO !== 'undefined' && NOME_PERSONAL_LOGADO) || 'Personal',
       mudancas: plano.mudancas.filter(function(x){ return x.tipo !== 'mantem'; }).slice(0, 60), semRegistro: plano.semRegistro.slice(0, 40) };
@@ -19122,11 +19433,12 @@ function renderFerramentasPersonal(){
 function areasDoMenuPersonal(){
   const ehSuporte = NOME_PERSONAL_LOGADO === 'Bianca';
   const areas = [
-    { id: 'hoje', nome: 'Hoje', icone: 'painel', itens: ehSuporte ? [['dashboard-suporte', 'Painel de suporte']] : [['dashboard', 'Painel do dia']] },
+    { id: 'hoje', nome: 'Hoje', icone: 'painel', itens: (ehSuporte ? [['dashboard-suporte', 'Painel de suporte']] : [['dashboard', 'Painel do dia']]).concat([['erros-app', 'Erros do app', 'side-badge-erros']]) },
     { id: 'alunas', nome: 'Alunas', icone: 'alunas', itens: [['alunas', 'Lista'], ['anamneses', 'Anamneses', 'side-badge-anamneses'], ['funil', 'Funil e renovações']] },
     { id: 'treinos', nome: 'Treinos', icone: 'controle', itens: [['controle', 'Controle de treinos', 'side-badge-controle'], ['desafios', 'Desafios', 'side-badge-desafios'], ['ferramentas-treino', 'Ferramentas e auditorias']] },
     { id: 'conversas', nome: 'Conversas', icone: 'conversa', itens: [['feedback-alunas', 'Feedback das alunas', 'side-badge-fb-alunas'], ['feedback-treinos', 'Feedback dos treinos', 'side-badge-fb-treinos'],
       ['grupos', 'Grupos e suporte'], ['conversas', 'Conversas'], ['comunicacao', 'Comunicação'], ['envios', 'Envios em massa'], ['sinalizacoes', 'Sinalizações']].concat(ehSuporte ? [] : [['dashboard-suporte', 'Painel da Bianca']]) },
+    { id: 'assinatura', nome: 'Assinatura', icone: 'dinheiro', itens: [['assinatura', 'Assinantes']] },
     { id: 'negocio', nome: 'Negócio', icone: 'dinheiro', soThiago: true, itens: [['faturamento', 'Faturamento e preços'], ['relatorios', 'Relatórios da semana'], ['inteligencia', 'Inteligência de mercado']] },
     { id: 'biblioteca', nome: 'Biblioteca', icone: 'livro', itens: [['exercicios', 'Exercícios'], ['treinos', 'Treinos prontos'], ['conteudo', 'Conteúdo'], ['mobilidade', 'Mobilidade'], ['patologias', 'Patologias'], ['desvios', 'Desvios posturais'], ['corrida', 'Corrida']] }
   ];
@@ -19187,7 +19499,7 @@ function atualizarSidebarAtiva(which){
 function atualizarBadgesDasAreas(){
   areasDoMenuPersonal().forEach(function(a){
     let soma = 0;
-    a.itens.forEach(function(it){ const b = it[2] && document.getElementById(it[2]); if(b && b.style.display !== 'none') soma += parseInt(b.textContent, 10) || 0; });
+    a.itens.forEach(function(it){ if(it[2] === 'side-badge-erros') return; const b = it[2] && document.getElementById(it[2]); if(b && b.style.display !== 'none') soma += parseInt(b.textContent, 10) || 0; }); // erros não somam no número da área
     const el = document.getElementById('side-badge-area-' + a.id);
     if(el){ el.textContent = soma; el.style.display = soma > 0 ? 'inline-block' : 'none'; }
   });
@@ -19324,10 +19636,12 @@ function showPersonalView(which){
   renderFerramentasPersonal();
   atualizarSidebarAtiva(which);
   telaPersonalAtual = which;
-  ['dashboard','alunas','aluna','resumo-aluna','exercicios','conteudo','treinos','desafios','mobilidade','patologias','desvios','corrida','funil','controle','sinalizacoes','comunicacao','ferramentas-treino','inteligencia','relatorios','faturamento','dashboard-suporte','conversas','aula-presencial','feedback-treinos','feedback-alunas','envios','anamneses','grupos'].forEach(function(v){
+  ['dashboard','alunas','aluna','resumo-aluna','exercicios','conteudo','treinos','desafios','mobilidade','patologias','desvios','corrida','funil','controle','sinalizacoes','comunicacao','ferramentas-treino','inteligencia','relatorios','faturamento','dashboard-suporte','conversas','aula-presencial','feedback-treinos','feedback-alunas','envios','anamneses','grupos','erros-app','assinatura'].forEach(function(v){
     document.getElementById('personal-' + v).style.display = (v === which) ? 'block' : 'none';
   });
   if(which === 'sinalizacoes'){ renderSinalizacoes(); }
+  if(which === 'erros-app'){ renderErrosDoApp(); }
+  if(which === 'assinatura'){ renderAssinantes(); }
   if(which === 'conversas'){ renderListaConversas(); }
   if(which === 'feedback-treinos'){ renderFeedbackTreinos(); }
   if(which === 'anamneses'){ renderAnamneses(); }
@@ -21564,7 +21878,8 @@ const WHATSAPP_RENOVACAO = '5551989999669'; // número do suporte (Bianca)
 function planoDoServidor(alunaRow){
   const ex = alunaRow && alunaRow.dados_extras && typeof alunaRow.dados_extras === 'object' ? alunaRow.dados_extras : null;
   if(!ex) return null;
-  return { nome: alunaRow.nome, statusPlanoManual: ex.statusPlanoManual || null, dataFechouPlano: ex.dataFechouPlano || null, duracaoPlanoDias: ex.duracaoPlanoDias || null };
+  return { nome: alunaRow.nome, statusPlanoManual: ex.statusPlanoManual || null, dataFechouPlano: ex.dataFechouPlano || null, duracaoPlanoDias: ex.duracaoPlanoDias || null,
+    plano: ex.plano || null, desafioAtivo: ex.desafioAtivo || null, assinatura: ex.assinatura || null };
 }
 function alunaLogadaEstaBloqueada(alunaRow){ const pl = planoDoServidor(alunaRow); return !!pl && statusDoPlano(pl) === 'vencidas'; }
 function verificarBloqueioDaAluna(alunaRow){
@@ -21574,15 +21889,104 @@ function verificarBloqueioDaAluna(alunaRow){
   if(!alunaLogadaEstaBloqueada(alunaRow)){ if(tela) tela.remove(); return false; }
   if(!tela){ tela = document.createElement('div'); tela.id = 'tela-plano-vencido'; document.body.appendChild(tela); }
   const primeiro = String((a && a.nome) || '').trim().split(/\s+/)[0];
+  tela.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0B0A09);display:flex;align-items:center;justify-content:center;padding:24px;');
+  if(a && a.plano === 'assinatura'){ tela.innerHTML = htmlTelaDaAssinatura(primeiro, a.assinatura); return true; }
   const fim = fimDoPlanoISO(a);
-  const texto = 'Oi! Sou a ' + primeiro + ', meu plano do Time DNA Musa venceu e quero renovar.';
+  const doDesafio = situacaoDoSoDesafio(a) === 'acabou';
+  const texto = doDesafio ? 'Oi! Sou a ' + primeiro + ', meu desafio terminou e quero continuar treinando com vocês.' : 'Oi! Sou a ' + primeiro + ', meu plano do Time DNA Musa venceu e quero renovar.';
   tela.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0B0A09);display:flex;align-items:center;justify-content:center;padding:24px;');
   tela.innerHTML = '<div style="max-width:380px;width:100%;text-align:center;">' +
-    '<p style="font-family:\'EB Garamond\',Georgia,serif;font-size:26px;margin:0 0 10px;color:var(--text,#EDE6DA);">' + escaparHtmlFicha(primeiro) + ', teu plano venceu' + (fim ? ' em ' + dataBR(fim) : '') + '</p>' +
-    '<p style="font-size:14px;line-height:1.55;color:var(--text-faint,#857C70);margin:0 0 22px;">Pra continuar com os teus treinos e o acompanhamento, chama o teu personal no WhatsApp. Teu histórico e as tuas cargas ficam guardados.</p>' +
+    '<p style="font-family:\'EB Garamond\',Georgia,serif;font-size:26px;margin:0 0 10px;color:var(--text,#EDE6DA);">' + escaparHtmlFicha(primeiro) + (doDesafio ? ', teu desafio terminou!' : ', teu plano venceu' + (fim ? ' em ' + dataBR(fim) : '')) + '</p>' +
+    '<p style="font-size:14px;line-height:1.55;color:var(--text-faint,#857C70);margin:0 0 22px;">' + (doDesafio ? 'Pra continuar treinando com a gente, chama o teu personal no WhatsApp.' : 'Pra continuar com os teus treinos e o acompanhamento, chama o teu personal no WhatsApp.') + ' Teu histórico e as tuas cargas ficam guardados.</p>' +
     '<a class="btn-gold" style="display:block;text-decoration:none;padding:13px;" href="https://wa.me/' + WHATSAPP_RENOVACAO + '?text=' + encodeURIComponent(texto) + '" target="_blank" rel="noopener">Chamar no WhatsApp</a>' +
     '<button class="btn-secondary" style="margin-top:10px;" onclick="sairDeVerdade()">Sair</button></div>';
   return true;
+}
+
+// Tela da assinante sem pagamento valendo: assinar (ou assinar de novo) pelo Mercado Pago
+const ENDERECO_FUNCAO_MP = 'mercado-pago'; // endereço da função "mercado-pago" no Supabase (troque se o Supabase der outro nome)
+const PRECO_ASSINATURA_TELA = '49,90';
+function htmlTelaDaAssinatura(primeiro, s){
+  const cancelada = s && s.status === 'cancelada', recusado = s && s.status === 'ativa', aguardando = !s || s.status === 'aguardando';
+  const titulo = cancelada ? primeiro + ', tua assinatura foi cancelada' : (recusado ? primeiro + ', o pagamento da tua assinatura não passou' : 'Bem-vinda ao Protocolo Musa, ' + primeiro + '!');
+  const texto = cancelada ? 'Pra voltar a treinar com o teu treino e as tuas cargas guardadas, é só assinar de novo.'
+    : (recusado ? 'O Mercado Pago não conseguiu cobrar este mês. Confere o cartão ou assina de novo com outra forma de pagamento.'
+    : 'Teu treino é montado pela tua anamnese e progride a cada 4 semanas. Ele libera assim que a assinatura for confirmada.');
+  return '<div style="max-width:380px;width:100%;text-align:center;">' +
+    '<p style="font-family:\'EB Garamond\',Georgia,serif;font-size:26px;margin:0 0 10px;color:var(--text,#EDE6DA);">' + escaparHtmlFicha(titulo) + '</p>' +
+    '<p style="font-size:14px;line-height:1.55;color:var(--text-faint,#857C70);margin:0 0 18px;">' + texto + '</p>' +
+    '<p style="font-size:28px;font-weight:800;color:var(--gold-soft,#F0CF8E);margin:0 0 4px;">R$ ' + PRECO_ASSINATURA_TELA + '<small style="font-size:13px;font-weight:400;color:var(--text-faint,#857C70);"> /mês</small></p>' +
+    '<p style="font-size:11.5px;color:var(--text-faint,#857C70);margin:0 0 16px;">cancela quando quiser · pagamento pelo Mercado Pago</p>' +
+    '<button class="btn-gold" id="botao-assinar" style="display:block;width:100%;padding:13px;" onclick="irParaAssinatura()">' + (cancelada || recusado ? 'Assinar de novo' : 'Assinar') + '</button>' +
+    '<p id="assinar-erro" style="font-size:12px;color:#E2A33D;margin:8px 0 0;"></p>' +
+    (aguardando || recusado ? '<button class="btn-secondary" style="margin-top:10px;" onclick="window.location.reload()">Já paguei, atualizar</button>' : '') +
+    '<button class="btn-secondary" style="margin-top:10px;" onclick="sairDeVerdade()">Sair</button></div>';
+}
+// Pede o link pra função (com o login dela) e abre o pagamento do Mercado Pago
+async function irParaAssinatura(){
+  const botao = document.getElementById('botao-assinar'), erro = document.getElementById('assinar-erro');
+  if(botao){ botao.disabled = true; botao.textContent = 'Abrindo o pagamento...'; }
+  try {
+    let jwt = '';
+    try { const ss = await supabaseClient.auth.getSession(); jwt = ss && ss.data && ss.data.session ? ss.data.session.access_token : ''; } catch(e){}
+    if(!jwt) throw new Error('entre de novo na sua conta');
+    const r = await fetch(SUPABASE_URL + '/functions/v1/' + ENDERECO_FUNCAO_MP, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + jwt }, body: JSON.stringify({ acao: 'link' }) });
+    let corpo = {}; try { corpo = await r.json(); } catch(e){}
+    if(corpo.jaAtiva){ window.location.reload(); return true; }
+    if(!r.ok || !corpo.link) throw new Error(corpo.error || ('HTTP ' + r.status));
+    window.location.href = corpo.link;
+    return true;
+  } catch(e){
+    if(erro) erro.textContent = 'Não consegui abrir o pagamento: ' + String((e && e.message) || e);
+    if(botao){ botao.disabled = false; botao.textContent = 'Tentar de novo'; }
+    return false;
+  }
+}
+
+// ----- Painel do Personal: assinantes (07/12) -----
+let assinantesCarregados = null;
+function resumoDosAssinantes(lista, agora){
+  agora = agora || Date.now();
+  const mes = new Date(agora); mes.setDate(1); mes.setHours(0, 0, 0, 0);
+  const valendo = function(x){ return x.pago_ate && agora <= new Date(x.pago_ate).getTime() + DIAS_TOLERANCIA_ASSINATURA * 864e5; };
+  const ativas = lista.filter(function(x){ return x.status === 'ativa' && valendo(x); });
+  return {
+    ativas: ativas.length,
+    recorrente: ativas.reduce(function(t, x){ return t + (Number(x.valor) || 0); }, 0),
+    atrasadas: lista.filter(function(x){ return x.status === 'ativa' && x.pago_ate && new Date(x.pago_ate).getTime() < agora; }).length,
+    canceladasNoMes: lista.filter(function(x){ return x.status === 'cancelada' && x.atualizado_em && new Date(x.atualizado_em) >= mes; }).length
+  };
+}
+function situacaoDoAssinante(x, agora){
+  agora = agora || Date.now();
+  const ate = x.pago_ate ? new Date(x.pago_ate).getTime() : null;
+  if(x.status === 'cancelada') return ate && agora <= ate ? { txt: 'cancelou · acesso até ' + dataBR(dataLocalISO(new Date(ate))), cls: 'fc-ruim' } : { txt: 'cancelada', cls: 'fc-ruim' };
+  if(x.status === 'aguardando') return { txt: 'aguardando pagamento', cls: 'fc-ouro' };
+  if(x.status === 'pausada') return { txt: 'pausada (cartão recusado)', cls: 'fc-ruim' };
+  if(ate && agora > ate){ const d = Math.floor((agora - ate) / 864e5); return d <= DIAS_TOLERANCIA_ASSINATURA ? { txt: 'atrasado ' + d + (d === 1 ? ' dia' : ' dias') + ' · bloqueia em ' + (DIAS_TOLERANCIA_ASSINATURA - d) + 'd', cls: 'fc-alerta' } : { txt: 'bloqueada (sem pagamento)', cls: 'fc-ruim' }; }
+  return { txt: 'em dia' + (ate ? ' · até ' + dataBR(dataLocalISO(new Date(ate))) : ''), cls: 'fc-ok' };
+}
+async function renderAssinantes(){
+  const area = document.getElementById('assinantes-area');
+  if(!area) return;
+  if(!assinantesCarregados) area.innerHTML = '<p class="txt">Carregando...</p>';
+  try {
+    const r = await supabaseClient.from('assinaturas').select('*').order('atualizado_em', { ascending: false });
+    if(r.error) throw new Error(/assinaturas|does not exist|relation/i.test(r.error.message || '') ? 'a tabela de assinaturas ainda não existe no Supabase (rode o SQL da assinatura)' : r.error.message);
+    assinantesCarregados = r.data || [];
+  } catch(e){ area.innerHTML = '<div class="info-box"><p class="txt">Não consegui carregar: ' + escaparHtmlFicha(String((e && e.message) || e)) + '</p></div>'; return; }
+  area.innerHTML = htmlAssinantes(assinantesCarregados);
+}
+function htmlAssinantes(lista, agora){
+  const r = resumoDosAssinantes(lista, agora);
+  const nomeDe = function(x){ const a = alunasPersonal.find(function(al){ return (x.auth_id && al.authId === x.auth_id) || (x.email && al.email && al.email.toLowerCase() === x.email); }); return a ? a.nome : (x.email || 'sem nome'); };
+  const kpi = function(n, t){ return '<div class="info-box" style="flex:1;min-width:130px;margin:0;"><p style="font-size:20px;font-weight:800;margin:0;color:var(--gold-soft);">' + n + '</p><p class="txt" style="font-size:11.5px;margin:2px 0 0;">' + t + '</p></div>'; };
+  let h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">' + kpi(r.ativas, 'assinantes ativas') + (veValoresDoPlano() ? kpi(formatarReaisPainel(r.recorrente), 'recorrente no mês') : '') + kpi(r.atrasadas, 'pagamento atrasado') + kpi(r.canceladasNoMes, 'cancelaram no mês') + '</div>';
+  if(!lista.length) return h + '<div class="info-box"><p class="txt" style="margin:0;">Nenhuma assinatura ainda. Quando a primeira aluna assinar pelo app, ela aparece aqui.</p></div>';
+  return h + lista.map(function(x){
+    const st = situacaoDoAssinante(x, agora);
+    return '<div class="list-item" style="align-items:center;gap:10px;"><span style="flex:1;"><b>' + escaparHtmlFicha(nomeDe(x)) + '</b><small style="display:block;color:var(--text-faint);">' + (x.valor != null && veValoresDoPlano() ? formatarReaisPainel(Number(x.valor)) + '/mês · ' : '') + 'desde ' + (x.inicio ? dataBR(dataLocalISO(new Date(x.inicio))) : '?') + '</small></span><span class="fc ' + st.cls + '">' + escaparHtmlFicha(st.txt) + '</span></div>';
+  }).join('');
 }
 
 async function carregarELigarTreinoDaAluna(userId){
@@ -25031,21 +25435,8 @@ function montarItensAtencao(agora){
     }
   });
 
-  // 2) Erro no app nas últimas horas (agrupado por pessoa)
-  const porPessoa = {};
-  sinaisErrosPainel.forEach(function(e){
-    const chave = e.quem || 'não identificado';
-    if(!porPessoa[chave]) porPessoa[chave] = [];
-    porPessoa[chave].push(e);
-  });
-  Object.keys(porPessoa).forEach(function(quem){
-    const lista = porPessoa[quem].slice().sort(function(x, y){ return new Date(y.data_hora) - new Date(x.data_hora); });
-    const ultimo = lista[0];
-    const ficha = fichaDoNomeDoErro(quem);
-    itens.push({ chave: 'erro|' + quem + '|' + ultimo.data_hora, prioridade: 2, ordem: -new Date(ultimo.data_hora).getTime(), ficha: ficha, nome: ficha ? ficha.nome : quem,
-      detalhe: 'Viu um erro no app às ' + horaCurtaPainel(ultimo.data_hora) + (ultimo.codigo ? ' · código ' + ultimo.codigo : '') + (lista.length > 1 ? ' · ' + lista.length + ' erros' : ''),
-      tag: 'Erro no app', classe: 'pn-t-ruim', acao: { rotulo: 'Ver', onclick: 'abrirErrosDoPainel()' } });
-  });
+  // 2) Erros do app: saíram daqui (06/12). Ficam na aba própria "Erros do app", com o número no menu.
+  atualizarBadgeErrosDoApp();
 
   visiveis.forEach(function(a){
     const sinais = sinaisProgressoPainel[a.nome];
@@ -25287,12 +25678,22 @@ function buscarAlunaDoPainel(texto){
   renderAlunas();
 }
 
-function abrirErrosDoPainel(){
-  showPersonalView('ferramentas-treino');
-  const area = document.getElementById('erros-recentes-area');
-  if(area) area.innerHTML = '';
-  verErrosRecentes();
+// ===== ERROS DO APP NUMA ABA PRÓPRIA (06/12) =====
+// Não aparecem mais no "Precisa de você hoje". O menu mostra quantas pessoas viram erro nas últimas horas.
+function pessoasComErroRecente(){ const q = {}; (sinaisErrosPainel || []).forEach(function(e){ q[e.quem || 'não identificado'] = true; }); return Object.keys(q).length; }
+function atualizarBadgeErrosDoApp(){
+  const b = document.getElementById('side-badge-erros');
+  if(!b) return;
+  const n = pessoasComErroRecente();
+  b.textContent = n; b.style.display = n > 0 ? 'inline-block' : 'none';
 }
+function renderErrosDoApp(){
+  const area = document.getElementById('erros-recentes-area-aba');
+  if(!area) return;
+  area.innerHTML = '';
+  verErrosRecentes('erros-recentes-area-aba');
+}
+function abrirErrosDoPainel(){ showPersonalView('erros-app'); }
 
 // Lê, numa consulta só, o progresso de todas as ativas (último treino e feedback com desconforto)
 // e os erros recentes do app. Nada disso é gravado: serve só pra montar a lista do painel.
@@ -27679,7 +28080,10 @@ if(type === 'central'){
             '</div>'
           : '';
 
-        const conteudoExpandido = playerVideo +
+        // 30/11: o recado do exercício que mudou nessa progressão (subiu de degrau, voltou um conhecido, troca por desconforto...)
+        const recadoTroca = d.recados && d.recados[nomeLimpoDoExercicio(nomeEx)];
+        const cardRecado = recadoTroca && recadoTroca.texto ? '<div class="info-box" style="margin-bottom:8px;border-color:rgba(221,182,115,0.45);"><p class="txt" style="margin:0;font-size:12.5px;color:var(--gold-soft);">' + escaparHtmlFicha(recadoTroca.texto) + '</p></div>' : '';
+        const conteudoExpandido = cardRecado + playerVideo +
           cardMetodo +
           (descanso ? pillsSeries : '') +
           avisoTecnica +
@@ -27692,6 +28096,7 @@ if(type === 'central'){
             '<div style="flex:1;display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:14px 12px;" onclick="alternarExercicioExpandido(' + j + ')">' +
               // Número, nome sem CAIXA ALTA, "4 × 12 · descanso 60s" embaixo, o método numa etiqueta e o ▶ do vídeo
               '<span class="ex-nome-desafio"><span class="ex-num">' + (j + 1) + '</span><span class="ex-txt"><span>' + escaparHtmlFicha(capitalizarNomeExercicio(nomeEx)) +
+                (recadoTroca ? ' <span class="tag" style="font-size:10px;">' + (recadoTroca.tipo === 'conhecido' ? 'de volta' : 'novo') + '</span>' : '') +
                 (nomeMetodoExibicao ? (d.desafio
                   ? ' <span class="tag-metodo-suave" onclick="mostrarInfoMetodo(\'' + nomeMetodoExibicao.replace(/'/g,"\\'") + '\', event)">' + nomeMetodoExibicao + ' ⓘ</span>'
                   : ' <span class="tag tag-metodo" onclick="mostrarInfoMetodo(\'' + nomeMetodoExibicao.replace(/'/g,"\\'") + '\', event)">' + nomeMetodoExibicao + ' <i class="ti ti-info-circle" style="font-size:11px;vertical-align:-1px;"></i></span>') : '') +
