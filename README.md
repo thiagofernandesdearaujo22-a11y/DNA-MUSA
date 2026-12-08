@@ -1,4 +1,4 @@
-[Uploading dna_musa_198.html…]()
+[dna_musa_200.html](https://github.com/user-attachments/files/36013687/dna_musa_200.html)
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1288,7 +1288,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-CZ-ASSINATURA-HYPER-RESPONDER</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-DA-EDITAR-EMAIL</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2244,7 +2244,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-08-CZ-ASSINATURA-HYPER-RESPONDER';
+const VERSAO_APP = '2026-12-08-DA-EDITAR-EMAIL';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -18051,7 +18051,7 @@ function alternarEdicaoDadosFicha(nome){
   const a = alunasPersonal.find(function(x){ return x.nome === nome; }); const i = alunasPersonal.indexOf(a);
   if(i !== -1){ openAlunaDetail(i); abrirAbaDaFicha('plano'); }
 }
-const CAMPOS_EDICAO_FICHA = [['telefone', 'Telefone', 'text'], ['dataNascimento', 'Data de nascimento', 'date'], ['peso', 'Peso inicial (kg)', 'text'], ['altura', 'Altura (m)', 'text'],
+const CAMPOS_EDICAO_FICHA = [['email', 'E-mail', 'email'], ['telefone', 'Telefone', 'text'], ['dataNascimento', 'Data de nascimento', 'date'], ['peso', 'Peso inicial (kg)', 'text'], ['altura', 'Altura (m)', 'text'],
   ['objetivo', 'Objetivo', 'text'], ['restricoes', 'Restrições', 'text'], ['academia', 'Academia', 'text']];
 function htmlFormEdicaoDadosFicha(a){
   const nomeJs = String(a.nome).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -18062,7 +18062,15 @@ function htmlFormEdicaoDadosFicha(a){
 function salvarEdicaoDadosFicha(nome){
   const a = alunasPersonal.find(function(x){ return x.nome === nome; });
   if(!a) return false;
+  // O e-mail é a chave da ficha no banco: troca à parte, primeiro no servidor, e só depois aqui (ver trocarEmailDaFicha)
+  const elEmail = document.getElementById('ed-ficha-email');
+  const emailNovo = elEmail ? minusculoSemEspaco(elEmail.value) : minusculoSemEspaco(a.email);
+  const trocouEmail = !!emailNovo && emailNovo !== minusculoSemEspaco(a.email);
+  if(elEmail && !emailNovo){ mostrarConfirmacaoSalvamento(false, 'O e-mail não pode ficar vazio.'); return false; }
+  if(trocouEmail && !emailValidoFicha(emailNovo)){ mostrarConfirmacaoSalvamento(false, 'Esse e-mail não parece certo: ' + emailNovo); return false; }
+  if(trocouEmail && alunasPersonal.some(function(x){ return x !== a && minusculoSemEspaco(x.email) === emailNovo; })){ mostrarConfirmacaoSalvamento(false, 'Já existe outra aluna com o e-mail ' + emailNovo + '.'); return false; }
   CAMPOS_EDICAO_FICHA.forEach(function(c){
+    if(c[0] === 'email') return;
     const el = document.getElementById('ed-ficha-' + c[0]); if(!el) return;
     const v = String(el.value || '').trim();
     if(c[0] === 'peso' || c[0] === 'altura'){ const n = parseCargaBR(v); a[c[0]] = v === '' || isNaN(n) ? null : n; }
@@ -18070,11 +18078,34 @@ function salvarEdicaoDadosFicha(nome){
     if(v !== '' && a.naoInformado) a.naoInformado = a.naoInformado.filter(function(x){ return x !== c[0]; });
   });
   if(a.peso && a.altura) a.imc = Math.round(a.peso / (a.altura * a.altura) * 10) / 10;
-  try { salvarPerfilAlunaNoSupabase(nome); } catch(e){}
-  mostrarConfirmacaoSalvamento(true, 'Dados salvos.');
-  edicaoDadosFicha = null;
-  const i = alunasPersonal.indexOf(a); if(i !== -1){ openAlunaDetail(i); abrirAbaDaFicha('plano'); }
-  return true;
+  const terminar = function(){
+    try { salvarPerfilAlunaNoSupabase(nome); } catch(e){}
+    edicaoDadosFicha = null;
+    const i = alunasPersonal.indexOf(a); if(i !== -1){ openAlunaDetail(i); abrirAbaDaFicha('plano'); }
+  };
+  if(!trocouEmail){ mostrarConfirmacaoSalvamento(true, 'Dados salvos.'); terminar(); return true; }
+  return trocarEmailDaFicha(a, emailNovo).then(function(r){
+    if(r.ok) mostrarConfirmacaoSalvamento(true, 'Dados salvos. E-mail trocado pra ' + emailNovo + '. Pra ela entrar com o e-mail novo, use "Trocar senha" no acesso ao app: o login passa pro e-mail novo.');
+    else mostrarConfirmacaoSalvamento(false, 'Salvei o resto, mas o e-mail não trocou: ' + r.erro);
+    terminar();
+    return r.ok;
+  });
+}
+function emailValidoFicha(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '')); }
+// Troca o e-mail da ficha no banco (a linha é achada pelo e-mail antigo) e só depois muda aqui.
+// Se o servidor recusar (ex.: e-mail já usado em outra ficha), nada muda na tela.
+async function trocarEmailDaFicha(a, emailNovo){
+  const antigo = a.email;
+  if(supabaseClient && antigo){
+    try {
+      const r = await supabaseClient.from('alunas').update({ email: emailNovo }).eq('email', antigo).select('email');
+      if(r.error) return { ok: false, erro: String(r.error.message || r.error).indexOf('duplicate') !== -1 ? 'já existe outra ficha com esse e-mail no banco' : String(r.error.message || r.error) };
+      if(!r.data || !r.data.length) return { ok: false, erro: 'não achei a ficha dela no banco pelo e-mail antigo (' + antigo + ')' };
+    } catch(e){ return { ok: false, erro: (e && e.message) || 'sem conexão' }; }
+  }
+  a.email = emailNovo;
+  if(a.naoInformado) a.naoInformado = a.naoInformado.filter(function(x){ return x !== 'email'; });
+  return { ok: true };
 }
 
 // Aba "Cargas e evolução": cada exercício do treino atual com as últimas cargas (e o método de cada uma)
