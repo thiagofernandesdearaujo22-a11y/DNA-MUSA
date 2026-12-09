@@ -1287,7 +1287,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-08-DC-TRILHAS-PILOTO-INI3</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-09-DG-AVISOS-PESO-APROVACOES</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2250,7 +2250,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-08-DC-TRILHAS-PILOTO-INI3';
+const VERSAO_APP = '2026-12-09-DG-AVISOS-PESO-APROVACOES';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -5022,9 +5022,17 @@ function podeMostrarPerguntaAgora(){
 function mostrarPerguntaAutomaticaSePuder(agora){
   if(!podeMostrarPerguntaAgora()) return null;
   const prog = getProgressoAluna(NOME_ALUNA_LOGADA);
-  const hoje = dataLocalISO(new Date(agora === undefined ? Date.now() : agora));
-  const tipo = escolherPerguntaAutomatica(prog, hoje);
+  const agoraMs = agora === undefined ? Date.now() : agora;
+  const hoje = dataLocalISO(new Date(agoraMs));
+  let alunaDoAviso = null; try { alunaDoAviso = obterAlunaLogadaOuCriar(); } catch(e){}
+  const tipo = escolherAvisoAoAbrir(alunaDoAviso, prog, hoje, agoraMs);
   if(!tipo) return null;
+  if(tipo === 'peso'){ pesoJaPedidoNestaAbertura = true; abrirJanelaDeAviso('peso', alunaDoAviso); return tipo; } // não gasta a pergunta do dia
+  if(tipo === 'cargas' || tipo === 'objetivo'){
+    prog.perguntaAutoEm = hoje; salvarProgressoNoSupabase(NOME_ALUNA_LOGADA);
+    if(tipo === 'cargas' && alunaDoAviso){ alunaDoAviso.avisoCargasEm = new Date(agoraMs).toISOString(); salvarPerfilAlunaNoSupabase(NOME_ALUNA_LOGADA); }
+    abrirJanelaDeAviso(tipo, alunaDoAviso); return tipo;
+  }
   prog.perguntaAutoEm = hoje;
   prog.perguntaAutoUltimoTipo = tipo;
   salvarProgressoNoSupabase(NOME_ALUNA_LOGADA);
@@ -6536,7 +6544,15 @@ const CATALOGO_PERGUNTAS_PERFIL_DNA = [
   { id: 'objetivo_progresso', categoria: 'objetivo', texto: 'Você sente que está vendo o progresso que esperava, ou a expectativa era diferente?' },
   { id: 'corpo_relacao', categoria: 'autoimagem', texto: 'Hoje, como está sua relação com o espelho: mais leve, mais dura, ou nem pensa muito nisso?' },
   { id: 'rotina_trabalho', categoria: 'rotina', texto: 'Como é a sua rotina de trabalho ou estudo — ela ajuda ou atrapalha seus treinos?' },
-  { id: 'alimentacao_fim_semana', categoria: 'obstaculo', texto: 'Nos fins de semana, sua alimentação costuma mudar muito em relação à semana?' }
+  { id: 'alimentacao_fim_semana', categoria: 'obstaculo', texto: 'Nos fins de semana, sua alimentação costuma mudar muito em relação à semana?' },
+  // 09/12: pra alimentar o relatório e a árvore
+  { id: 'cintura_cm', categoria: 'medida', texto: 'Se tiver uma fita métrica, mede tua cintura na altura do umbigo e me fala quantos cm deu.' },
+  { id: 'energia_treino', categoria: 'bem_estar', texto: 'De 0 a 10, como tá tua energia nos treinos essa semana?' },
+  { id: 'alimentacao_nota', categoria: 'habito', texto: 'De 0 a 10, quanto tu conseguiu seguir tua alimentação essa semana?' },
+  { id: 'dor_desconforto', categoria: 'saude', texto: 'Sentiu alguma dor ou desconforto em algum exercício? Se sim, em qual?' },
+  { id: 'confianca_execucao', categoria: 'treino', texto: 'De 0 a 10, o quanto tu te sente segura fazendo os exercícios do teu treino?' },
+  { id: 'satisfacao_resultado', categoria: 'objetivo', texto: 'De 0 a 10, o quanto tu tá satisfeita com o teu resultado até aqui?' },
+  { id: 'dias_disponiveis', categoria: 'rotina', texto: 'Hoje, quantos dias por semana tu consegue treinar de verdade?' }
 ];
 
 // Data no fuso do APARELHO (Brasil), no formato AAAA-MM-DD.
@@ -7231,6 +7247,8 @@ function calcularElegibilidadeFase(nome){
 
 function verificarCheckinPeso(nomeAluna){
   const prog = getProgressoAluna(nomeAluna);
+  const dona = alunasPersonal.find(function(x){ return x.nome === nomeAluna; });
+  if(dona && diasDesdeISO(dona.pesoAtualizadoEm) < DIAS_PESO_VENCE_APP) return null; // 09/12: já atualizou o peso nos últimos 30 dias (aviso ao abrir ou grupo)
   const mesAtual = Math.floor((prog.semana - 1) / 4) + 1;
   if(!prog.pesoChecks) prog.pesoChecks = {};
   if(prog.semana > 1 && (prog.semana - 1) % 4 === 0 && !prog.pesoChecks[mesAtual - 1]){
@@ -7256,8 +7274,7 @@ function registrarPesoMensal(mes){
   if(!valorCorporalPlausivel('peso', peso)){ alert('O peso digitado (' + String(peso).replace('.', ',') + ') parece fora do normal. Confere se não foi erro de digitação.'); return; }
   if(!prog.pesoChecks) prog.pesoChecks = {};
   prog.pesoChecks[mes] = true;
-  if(!alunaAtual.pesoHistorico) alunaAtual.pesoHistorico = [];
-  alunaAtual.pesoHistorico.push({ semana: prog.semana, peso: peso, origem: 'mensal' });
+  registrarPesoNovo(alunaAtual, peso, 'mensal', prog.semana);
   salvarPerfilAlunaNoSupabase(NOME_ALUNA_LOGADA);
   const el = document.getElementById('area-peso');
   if(el) el.innerHTML = '<p class="txt">Peso registrado! Isso já entra no cálculo de elegibilidade de mudança de fase. Se digitou errado, dá pra corrigir em Evolução > Corpo, em Minha evolução.</p>';
@@ -10467,6 +10484,7 @@ function htmlGruposDeSuporte(){
     '<p class="cg-eye">Time DNA Musa</p><h1 class="page-title" style="margin-top:0;">Grupos de suporte individuais</h1>' +
     '<p class="page-sub">Um grupo por aluna ativa, criado pelo número da Bianca. Você e a Bianca entram como administradores e a boas-vindas sai na hora. 2 grupos a cada 5 minutos, até 20 por dia.</p>' +
     htmlFilasDeSuporte() +
+    '<div class="info-box" id="area-aprovacoes" style="margin:12px 0;">' + htmlCartaoAprovacoes() + '</div>' +
     '<div class="info-box" style="margin:12px 0;"><p class="txt" style="margin:0 0 8px;"><b>Primeiro, o teste:</b> cria "Teste · Time DNA Musa" só com você e a Bianca, com a boas-vindas. Confira no WhatsApp se ficou certo antes de criar os das alunas.</p>' +
       '<button class="btn-gold" onclick="criarGrupoDeTesteSuporte()">Criar grupo de teste</button></div>' +
     '<details style="margin-bottom:12px;"><summary class="txt" style="cursor:pointer;color:var(--gold-soft);">Ver a boas-vindas</summary><pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;line-height:1.45;margin:8px 0 0;">' + escaparHtmlFicha(CONFIG_SUPORTE.mensagem.replace(/\{nome\}/g, 'Ana')) + '</pre></details>' +
@@ -13607,6 +13625,15 @@ function montarDadosExtrasDaAluna(a){
     exerciciosDesde: a.exerciciosDesde || {}, // 30/11: data em que cada exercício entrou no treino (troca por tempo) // 25/11: voltou pra um treino arquivado (de qual, quando, quem, motivo)
     composicaoHistorico: a.composicaoHistorico || [],
     pesoHistorico: a.pesoHistorico || [],
+    pesoAtual: typeof a.pesoAtual === 'number' ? a.pesoAtual : null, // 09/12: peso mais recente (app, grupo ou avaliação)
+    pesoAtualizadoEm: a.pesoAtualizadoEm || null,
+    anamneseCorpo: a.anamneseCorpo || null,     // peso e altura que vieram da anamnese (script v7)
+    avisoCargasEm: a.avisoCargasEm || null,
+    objetivoConfirmadoEm: a.objetivoConfirmadoEm || null,
+    objetivoAtual: a.objetivoAtual || null,
+    historicoObjetivo: a.historicoObjetivo || [],
+    ramoTrilhaManual: a.ramoTrilhaManual || null,
+    fotosAtualizadasEm: a.fotosAtualizadasEm || null,
     // Peso e altura iniciais (e o IMC calculado deles) nunca eram salvos: ao carregar alunas do banco o app
     // não tinha esses três campos, então qualquer valor digitado na ficha sumiria ao recarregar.
     peso: a.peso || null,
@@ -18048,6 +18075,7 @@ function htmlPlanoEDados(a){
     linha('Peso inicial', a.peso ? escaparHtmlFicha(String(a.peso)) + ' kg' : NAO_INFORMADO) + linha('Altura', a.altura ? escaparHtmlFicha(String(a.altura)) + ' m' : NAO_INFORMADO) +
     '<button class="btn-secondary" style="width:auto;padding:7px 14px;margin-top:10px;" onclick="alternarEdicaoDadosFicha(\'' + String(a.nome).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')">' + (edicaoDadosFicha === a.nome ? 'Fechar edição' : 'Editar') + '</button>' +
     (edicaoDadosFicha === a.nome ? htmlFormEdicaoDadosFicha(a) : '') + '</div>';
+  h += htmlPesoERamoDaFicha(a);
   return h;
 }
 // Um "Editar" só, com um "Salvar" no fim (no lugar dos vários "Salvar" do Resumo completo)
@@ -22014,9 +22042,229 @@ function situacaoDoAssinante(x, agora){
   if(ate && agora > ate){ const d = Math.floor((agora - ate) / 864e5); return d <= DIAS_TOLERANCIA_ASSINATURA ? { txt: 'atrasado ' + d + (d === 1 ? ' dia' : ' dias') + ' · bloqueia em ' + (DIAS_TOLERANCIA_ASSINATURA - d) + 'd', cls: 'fc-alerta' } : { txt: 'bloqueada (sem pagamento)', cls: 'fc-ruim' }; }
   return { txt: 'em dia' + (ate ? ' · até ' + dataBR(dataLocalISO(new Date(ate))) : ''), cls: 'fc-ok' };
 }
+// ===== 09/12: avisos ao abrir o app (peso, cargas, objetivo) e o roteamento da árvore pelo IMC =====
+// Ordem: 1) peso vencido (toda vez que ela abre, até preencher; depois a cada 30 dias),
+// 2) aviso das cargas (treinou sem registrar carga nos últimos 7 dias; no máximo 1 vez por semana),
+// 3) objetivo atual (a cada 6 meses), 4) a pergunta do Perfil DNA ou da Roda da Vida, como já era.
+// Uma janela por abertura. O peso também é pedido no grupo de suporte pela função do servidor.
+const DIAS_PESO_VENCE_APP = 30, DIAS_AVISO_CARGAS = 7, DIAS_PERGUNTA_OBJETIVO = 180;
+let pesoJaPedidoNestaAbertura = false;
+function diasDesdeISO(iso, agoraMs){ const t = iso ? new Date(iso).getTime() : NaN; return isNaN(t) ? Infinity : ((agoraMs || Date.now()) - t) / 86400000; }
+function ultimaDataDoPeso(a){
+  if(!a) return null;
+  return a.pesoAtualizadoEm || (a.anamneseCorpo && a.anamneseCorpo.peso ? a.anamneseCorpo.em : null) || (a.peso ? (a.dataAnamnese || null) : null);
+}
+function pesoVencidoApp(a, agoraMs){ return diasDesdeISO(ultimaDataDoPeso(a), agoraMs) >= DIAS_PESO_VENCE_APP; }
+function precisaAvisoDeCargas(a, prog, agoraMs){
+  agoraMs = agoraMs || Date.now();
+  if(!a || !prog || diasDesdeISO(a.avisoCargasEm, agoraMs) < DIAS_AVISO_CARGAS) return false;
+  const desde = agoraMs - DIAS_AVISO_CARGAS * 86400000;
+  const treinos = (prog.horariosTreino || []).filter(function(h){ return h && h.origem !== 'aula_presencial' && new Date(h.data).getTime() >= desde; });
+  if(!treinos.length) return false;
+  let comCarga = false;
+  Object.keys(prog.historico || {}).forEach(function(k){ (prog.historico[k] || []).forEach(function(r){
+    if(comCarga || !r || typeof r.carga !== 'number' || r.carga <= 0) return;
+    const d = dataDoRegistroDeCarga(prog, r);
+    if(d && d.getTime() >= desde) comCarga = true;
+  }); });
+  return !comCarga;
+}
+function precisaPerguntarObjetivo(a, agoraMs){
+  if(!a) return false;
+  const ref = a.objetivoConfirmadoEm || a.dataAnamnese || null;
+  return !!ref && diasDesdeISO(ref, agoraMs) >= DIAS_PERGUNTA_OBJETIVO;
+}
+// O que abre agora (ou null). O peso não gasta a "pergunta do dia": se ela pular, volta na próxima abertura.
+function escolherAvisoAoAbrir(a, prog, hojeISO, agoraMs){
+  if(a && pesoVencidoApp(a, agoraMs) && !pesoJaPedidoNestaAbertura) return 'peso';
+  if(prog && prog.perguntaAutoEm === hojeISO) return null;
+  if(precisaAvisoDeCargas(a, prog, agoraMs)) return 'cargas';
+  if(precisaPerguntarObjetivo(a, agoraMs)) return 'objetivo';
+  return escolherPerguntaAutomatica(prog, hojeISO);
+}
+const OPCOES_OBJETIVO = [['EMA', 'Emagrecer'], ['GLU', 'Glúteo'], ['QUA', 'Frente da coxa'], ['POS', 'Posterior da coxa']];
+function htmlJanelaAviso(tipo, a){
+  const botoes = function(depois, fazer, rotulo){ return '<div class="sheet-botoes"><button class="btn-secondary" onclick="' + depois + '">' + (tipo === 'cargas' ? 'Pular' : 'Agora não') + '</button><button class="btn-gold" onclick="' + fazer + '">' + rotulo + '</button></div>'; };
+  if(tipo === 'peso'){
+    const semAltura = !alturaDaFichaEmMetros(a || {});
+    return '<div class="sheet" data-tipo="peso"><span class="sheet-alca"></span><p class="sheet-lbl">Atualização do teu perfil</p>' +
+      '<p class="sheet-tit">Preciso que tu me atualize teu peso atual da balança.</p>' +
+      '<p class="txt" style="font-size:12.5px;margin:0 0 10px;">Se já sabe, coloca aqui. Se não, te pesa (de manhã, em jejum, com pouca roupa) e me atualiza na próxima vez que abrir o app.</p>' +
+      '<input class="form-input" id="aviso-peso" inputmode="decimal" placeholder="Peso em kg, ex: 65,4">' +
+      (semAltura ? '<input class="form-input" id="aviso-altura" inputmode="decimal" placeholder="Tua altura, ex: 1,65" style="margin-top:8px;">' : '') +
+      '<p id="aviso-erro" style="font-size:12px;color:#E2A33D;margin:6px 0 0;"></p>' + botoes('fecharAvisoAoAbrir(\'peso\')', 'salvarPesoDoAviso()', 'Salvar') + '</div>';
+  }
+  if(tipo === 'cargas'){
+    return '<div class="sheet" data-tipo="cargas"><span class="sheet-alca"></span><p class="sheet-lbl" style="color:#E2A33D;">Aviso importante</p>' +
+      '<p class="sheet-tit">Preenche a carga e as repetições enquanto treina.</p>' +
+      '<p class="txt" style="font-size:13px;margin:0 0 6px;">É com isso que eu te dou a sugestão de aumento de carga e a tua progressão continua andando. Em cada exercício do treino, coloca o peso que tu usou e quantas repetições fez.</p>' +
+      botoes('fecharAvisoAoAbrir(\'cargas\')', 'fecharAvisoAoAbrir(\'cargas\')', 'Entendi') + '</div>';
+  }
+  if(tipo === 'objetivo'){
+    const atual = ramoDaArvoreDaAluna(a || {});
+    return '<div class="sheet" data-tipo="objetivo"><span class="sheet-alca"></span><p class="sheet-lbl">Uma pergunta rápida</p>' +
+      '<p class="sheet-tit">Teu foco principal continua sendo ' + escaparHtmlFicha(NOME_RAMO_ARVORE[atual.ramo] || 'o mesmo') + '?</p>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">' + OPCOES_OBJETIVO.map(function(o){
+        return '<button class="' + (o[0] === atual.ramo ? 'btn-gold' : 'btn-secondary') + '" onclick="responderObjetivoDoAviso(\'' + o[0] + '\')">' + (o[0] === atual.ramo ? 'Sim, continua: ' : '') + o[1] + '</button>';
+      }).join('') + '</div><div class="sheet-botoes"><button class="btn-secondary" onclick="fecharAvisoAoAbrir(\'objetivo\')">Agora não</button></div></div>';
+  }
+  return '';
+}
+function abrirJanelaDeAviso(tipo, a){
+  const janela = document.createElement('div');
+  janela.id = 'janela-pergunta-auto';
+  janela.className = 'sheet-fundo';
+  janela.innerHTML = htmlJanelaAviso(tipo, a);
+  document.body.appendChild(janela);
+}
+function fecharAvisoAoAbrir(tipo){
+  const a = obterAlunaLogadaOuCriar();
+  if(tipo === 'cargas' && a){ a.avisoCargasEm = new Date().toISOString(); salvarPerfilAlunaNoSupabase(NOME_ALUNA_LOGADA); }
+  if(tipo === 'objetivo' && a){ a.objetivoConfirmadoEm = new Date(Date.now() - (DIAS_PERGUNTA_OBJETIVO - 7) * 86400000).toISOString(); salvarPerfilAlunaNoSupabase(NOME_ALUNA_LOGADA); } // "agora não": pergunta de novo em 7 dias
+  fecharJanelaPergunta();
+}
+// Grava um peso novo (do aviso, do check-in mensal ou da ficha): peso atual, data e a linha do tempo
+function registrarPesoNovo(a, peso, origem, semana){
+  if(!a.pesoHistorico) a.pesoHistorico = [];
+  const agora = new Date().toISOString();
+  a.pesoHistorico.push({ data: agora.slice(0, 10), peso: peso, origem: origem, semana: semana || null });
+  a.pesoAtual = peso;
+  a.pesoAtualizadoEm = agora;
+  if(!a.peso) a.peso = String(peso).replace('.', ',') + ' kg';
+  if(!a.imc) recalcularImcDaFicha(a);
+}
+function salvarPesoDoAviso(){
+  const a = obterAlunaLogadaOuCriar();
+  const erro = document.getElementById('aviso-erro');
+  const peso = parseCargaBR((document.getElementById('aviso-peso') || {}).value);
+  if(isNaN(peso) || peso < 35 || peso > 250){ if(erro) erro.textContent = 'Coloca o peso em número, tipo 65 ou 65,4.'; return false; }
+  const campoAltura = document.getElementById('aviso-altura');
+  if(campoAltura && String(campoAltura.value || '').trim()){
+    let alt = parseCargaBR(campoAltura.value);
+    if(alt > 3) alt = alt / 100;
+    if(isNaN(alt) || alt < 1.3 || alt > 2.1){ if(erro) erro.textContent = 'Confere a altura, tipo 1,65.'; return false; }
+    a.altura = alt.toFixed(2).replace('.', ',') + ' m';
+  }
+  const prog = getProgressoAluna(NOME_ALUNA_LOGADA);
+  registrarPesoNovo(a, Math.round(peso * 10) / 10, 'app', prog && prog.semana);
+  salvarPerfilAlunaNoSupabase(NOME_ALUNA_LOGADA);
+  fecharJanelaPergunta();
+  mostrarConfirmacaoSalvamento(true, 'Peso atualizado. Obrigado!');
+  return true;
+}
+function responderObjetivoDoAviso(ramo){
+  const a = obterAlunaLogadaOuCriar();
+  const antes = ramoDaArvoreDaAluna(a).ramo;
+  a.objetivoConfirmadoEm = new Date().toISOString();
+  if(ramo !== antes){
+    if(!a.historicoObjetivo) a.historicoObjetivo = [];
+    a.historicoObjetivo.push({ data: getDataHojeISO(), de: antes, para: ramo, por: 'aluna' });
+    a.objetivoAtual = { ramo: ramo, em: a.objetivoConfirmadoEm };
+  }
+  salvarPerfilAlunaNoSupabase(NOME_ALUNA_LOGADA);
+  fecharJanelaPergunta();
+  mostrarConfirmacaoSalvamento(true, ramo === antes ? 'Fechou, seguimos no mesmo foco!' : 'Anotado! O prof vai ver a mudança de foco.');
+  return true;
+}
+
+// ----- Roteamento da árvore pelo IMC (assinatura) -----
+// IMC 30+: Emagrecer, seja qual for o objetivo. 25 a 29,9: o objetivo da pirâmide, com os 2 primeiros exercícios
+// dos dias de inferiores multiarticulares. Abaixo de 25: o objetivo direto. Barriga ou emagrecer em 1º: Emagrecer.
+// O que o Thiago escolher na ficha vale por cima (ramoTrilhaManual). O que a aluna escolher no aviso do objetivo
+// muda o objetivo, mas a faixa do IMC continua valendo.
+const NOME_RAMO_ARVORE = { EMA: 'emagrecer', GLU: 'glúteo', QUA: 'a frente da coxa', POS: 'o posterior da coxa' };
+function imcAtualDaAluna(a){
+  const peso = typeof a.pesoAtual === 'number' ? a.pesoAtual : (a.peso ? numeroDeTextoFicha(a.peso) : null);
+  const alt = alturaDaFichaEmMetros(a);
+  if(!peso || !alt) return null;
+  return Math.round(peso / (alt * alt) * 10) / 10;
+}
+function faixaDoImc(imc){ return imc == null ? null : (imc >= 30 ? 'obesidade' : (imc >= 25 ? 'sobrepeso' : 'normal')); }
+function objetivoDaPiramide(a){
+  if(a.objetivoAtual && a.objetivoAtual.ramo) return a.objetivoAtual.ramo;
+  // Barriga/emagrecer vem antes de qualquer grupo muscular na pirâmide? Então o 1º objetivo é emagrecer
+  const t = semAcento(String(a.piramide || ''));
+  const pos = function(re){ const m = t.match(re); return m ? m.index : Infinity; };
+  const barriga = pos(/barriga|abdom|emagrec|perder peso|secar|gordura/), musculo = pos(/glut|bumbum|bunda|coxa|quadr|posterior|perna|costas|peito|braco|ombro/);
+  if(barriga < musculo) return 'EMA';
+  const e = obterEnfaseSecundariaEfetiva(a).enfase;
+  return { 'Glúteo': 'GLU', 'Quadríceps': 'QUA', 'Posterior': 'POS' }[e] || 'GLU';
+}
+function ramoDaArvoreDaAluna(a){
+  const imc = imcAtualDaAluna(a), faixa = faixaDoImc(imc), obj = objetivoDaPiramide(a);
+  if(a.ramoTrilhaManual) return { ramo: a.ramoTrilhaManual, imc: imc, faixa: faixa, multiarticulares: false, manual: true, motivo: 'escolhido pelo personal' };
+  if(obj === 'EMA') return { ramo: 'EMA', imc: imc, faixa: faixa, multiarticulares: false, manual: false, motivo: 'o objetivo dela é emagrecer' };
+  if(faixa === 'obesidade') return { ramo: 'EMA', imc: imc, faixa: faixa, multiarticulares: false, manual: false, motivo: 'IMC ' + String(imc).replace('.', ',') + ': primeiro o emagrecimento' };
+  return { ramo: obj, imc: imc, faixa: faixa, multiarticulares: faixa === 'sobrepeso', manual: false,
+    motivo: faixa === 'sobrepeso' ? 'IMC ' + String(imc).replace('.', ',') + ' (sobrepeso): objetivo da pirâmide com multiarticulares' : (faixa ? 'IMC ' + String(imc).replace('.', ',') + ': objetivo da pirâmide' : 'sem peso e altura: objetivo da pirâmide') };
+}
+function escolherRamoTrilhaManual(nome, ramo){
+  const a = alunasPersonal.find(function(x){ return x.nome === nome; });
+  if(!a) return false;
+  a.ramoTrilhaManual = ramo || null;
+  salvarPerfilAlunaNoSupabase(nome);
+  const i = alunasPersonal.indexOf(a); if(i !== -1){ openAlunaDetail(i); abrirAbaDaFicha('plano'); }
+  return true;
+}
+// Ficha (Plano e dados): peso ao longo do tempo e o ramo da árvore
+function htmlPesoERamoDaFicha(a){
+  const r = ramoDaArvoreDaAluna(a);
+  const nomeJs = JSON.stringify(a.nome).replace(/"/g, '&quot;');
+  const hist = (a.pesoHistorico || []).filter(function(h){ return h && typeof h.peso === 'number'; });
+  const origemTxt = { app: 'no app', grupo: 'no grupo', mensal: 'check-in mensal', composicao: 'avaliação' };
+  const linhas = hist.slice(-8).reverse().map(function(h){
+    return '<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;border-bottom:1px solid var(--border);"><span>' + (h.data ? dataBR(h.data) : (h.semana ? 'semana ' + h.semana : '')) + ' · ' + (origemTxt[h.origem] || h.origem || '') + '</span><b>' + String(h.peso).replace('.', ',') + ' kg</b></div>';
+  }).join('');
+  const ini = a.anamneseCorpo && a.anamneseCorpo.peso ? '<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;"><span>' + (a.anamneseCorpo.em ? dataBR(a.anamneseCorpo.em) : '') + ' · anamnese</span><b>' + String(a.anamneseCorpo.peso).replace('.', ',') + ' kg</b></div>' : '';
+  return '<p class="section-label" style="margin-top:16px;">Peso e ramo da árvore</p><div class="info-box">' +
+    (linhas || ini ? linhas + ini : '<p class="txt" style="margin:0;">Sem peso registrado ainda. O app pede quando ela abrir.</p>') +
+    '<p class="txt" style="font-size:12.5px;margin:10px 0 6px;">IMC atual: <b>' + (r.imc != null ? String(r.imc).replace('.', ',') : 'sem dados') + '</b>' + (r.faixa ? ' · ' + r.faixa : '') +
+    ' · ramo: <b>' + escaparHtmlFicha(({ EMA: 'Emagrecer', GLU: 'Glúteo', QUA: 'Quadríceps', POS: 'Posterior' })[r.ramo]) + (r.multiarticulares ? ' com multiarticulares' : '') + '</b> (' + escaparHtmlFicha(r.motivo) + ')</p>' +
+    '<select class="form-input" style="font-size:12.5px;padding:6px 10px;" onchange="escolherRamoTrilhaManual(' + nomeJs + ', this.value)">' +
+    [['', 'Automático (pelo IMC e pela pirâmide)'], ['EMA', 'Emagrecer'], ['GLU', 'Glúteo'], ['QUA', 'Quadríceps'], ['POS', 'Posterior']].map(function(o){
+      return '<option value="' + o[0] + '"' + ((a.ramoTrilhaManual || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('') + '</select><p class="txt" style="font-size:11.5px;margin:6px 0 0;color:var(--text-faint);">O IMC não separa músculo de gordura: se for músculo, escolha o ramo aqui e ele vale por cima.</p></div>';
+}
+
+// ----- Grupo de aprovações (as respostas da IA nos grupos passam por você antes de ir pra aluna) -----
+const ENDERECO_FUNCAO_RECEBER_GRUPOS = 'quick-responder';
+let estadoAprovacoes = null;
+async function chamarFuncaoReceberGrupos(corpo){
+  let jwt = '';
+  try { const ss = await supabaseClient.auth.getSession(); jwt = ss && ss.data && ss.data.session ? ss.data.session.access_token : ''; } catch(e){}
+  const r = await fetch(SUPABASE_URL + '/functions/v1/' + ENDERECO_FUNCAO_RECEBER_GRUPOS, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + jwt }, body: JSON.stringify(corpo) });
+  let j = {}; try { j = await r.json(); } catch(e){}
+  if(!r.ok) throw new Error(j.error || j.motivo || ('HTTP ' + r.status));
+  return j;
+}
+async function carregarEstadoAprovacoes(){
+  try { estadoAprovacoes = await chamarFuncaoReceberGrupos({ acao: 'estadoAprovacoes' }); } catch(e){ estadoAprovacoes = { erro: String(e.message || e) }; }
+  const area = document.getElementById('area-aprovacoes'); if(area) area.innerHTML = htmlCartaoAprovacoes();
+}
+async function criarGrupoDeAprovacoesNoApp(){
+  const area = document.getElementById('area-aprovacoes'); if(area) area.innerHTML = '<p class="txt">Criando o grupo...</p>';
+  try { const r = await chamarFuncaoReceberGrupos({ acao: 'criarGrupoAprovacoes' }); if(!r.ok) throw new Error(r.motivo || 'não deu'); } catch(e){ alert('Não consegui criar o grupo: ' + (e.message || e)); }
+  return carregarEstadoAprovacoes();
+}
+async function trocarModoAprovacoes(modo){
+  try { await chamarFuncaoReceberGrupos({ acao: 'modoAprovacoes', modo: modo }); } catch(e){ alert('Não consegui trocar: ' + (e.message || e)); }
+  return carregarEstadoAprovacoes();
+}
+function htmlCartaoAprovacoes(){
+  const e = estadoAprovacoes;
+  let h = '<p class="txt" style="margin:0 0 8px;"><b>Grupo de aprovações:</b> quando a aluna responde o pedido do peso sem o número, a IA escreve a resposta na tua voz. No modo aprovação, ela chega primeiro pra ti nesse grupo e tu responde <b>sim</b>, <b>não</b>, <b>depende</b> + o que mudar, ou <b>texto:</b> + a resposta exata. Assunto delicado (dor, remédio, tristeza, comida e corpo) vem sempre pra ti.</p>';
+  if(!e) return h + '<button class="btn-secondary" onclick="carregarEstadoAprovacoes()">Ver como está</button>';
+  if(e.erro) return h + '<p class="txt" style="color:#E2A33D;">Não consegui consultar: ' + escaparHtmlFicha(e.erro) + '</p><button class="btn-secondary" onclick="carregarEstadoAprovacoes()">Tentar de novo</button>';
+  if(!e.config || !e.config.grupo) return h + '<button class="btn-gold" onclick="criarGrupoDeAprovacoesNoApp()">Criar grupo de aprovações</button>';
+  const modo = e.config.modo === 'direto' ? 'direto' : 'aprovacao';
+  return h + '<p class="txt" style="font-size:12.5px;margin:0 0 8px;">Grupo criado' + (e.config.criadoEm ? ' em ' + dataBR(e.config.criadoEm) : '') + ' · IA ' + (e.iaConfigurada ? '<b style="color:var(--success);">ligada</b>' : '<b style="color:#E2A33D;">sem a chave (vai a resposta curta de reserva)</b>') + '</p>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + [['aprovacao', 'Passa por mim antes'], ['direto', 'IA manda direto']].map(function(m){
+      return '<span class="chip' + (modo === m[0] ? ' active' : '') + '" onclick="trocarModoAprovacoes(\'' + m[0] + '\')">' + m[1] + '</span>'; }).join('') + '</div>';
+}
+
 // ===================== TRILHAS DO PROTOCOLO MUSA (assinatura) =====================
 // Árvore de treinos padrão das assinantes: nível × frequência = trilha (ex.: INI-3 = iniciante 3x).
-// Cada trilha é uma sequência de blocos (INI-3-B1 → B2 → B3). Cada bloco dura de 60 a 90 dias
+// Cada trilha é uma sequência de blocos (INI-3-GLU-B1 → B2 → B3). Cada bloco dura de 60 a 90 dias
 // (a mesma regra de troca por tempo da consultoria). Assinante não tem ajuste individual: só as
 // trocas de segurança pelas restrições da anamnese. Piloto: INI-3 (o Thiago revisa e depois replica).
 const NIVEIS_TRILHA = [
@@ -22026,12 +22274,12 @@ const NIVEIS_TRILHA = [
 ];
 const DURACAO_BLOCO_TRILHA = { minimoDias: 60, maximoDias: 90 };
 const TRILHAS_ASSINATURA = {
-  'INI-3': {
-    nivel: 'Iniciante', freq: 3, status: 'piloto',
+  'INI-3-GLU': {
+    nivel: 'Iniciante', freq: 3, objetivo: 'GLU', status: 'aprovado',
     divisao: '2 dias de inferiores e 1 de superiores (ênfase em glúteo, como a maioria das alunas pede)',
     semana: 'Sugestão: A na segunda, B na quarta, C na sexta, com um dia de descanso entre eles.',
     blocos: [
-      { codigo: 'INI-3-B1', nome: 'Base', foco: 'Aprender os movimentos e criar o hábito, quase tudo em máquina.',
+      { codigo: 'INI-3-GLU-B1', nome: 'Base', foco: 'Aprender os movimentos e criar o hábito, quase tudo em máquina.',
         progressao: ['Semanas 1 e 2: 2 séries de cada exercício, carga leve, foco em aprender o movimento.',
           'Da semana 3 em diante: 3 séries.',
           'Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga.'],
@@ -22040,7 +22288,7 @@ const TRILHAS_ASSINATURA = {
           { foco: 'B · Superiores · Costas, peito, braços e abdômen', ex: ['PUXADA ABERTA ARTICULADA · 3x12', 'REMADA BAIXA · 3x12', 'SUPINO RETO NA MÁQUINA · 3x12', 'ELEVAÇÃO LATERAL COM HALTERES · 2x12', 'ROSCA DIRETA COM HALTERES · 2x12', 'TRÍCEPS COM CORDA NA POLIA · 2x12', 'ABS SUPRA · 3x15'] },
           { foco: 'C · Inferiores · Quadríceps e glúteo', ex: ['AGACHAMENTO PC · 3x12', 'CADEIRA EXTENSORA · 3x12', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12', 'CADEIRA FLEXORA · 3x12', 'PANTURRILHA SENTADO NA MÁQUINA · 3x15', 'PRANCHA VENTRAL · 3x20s'] }
         ] },
-      { codigo: 'INI-3-B2', nome: 'Construção', foco: 'Primeiros exercícios livres e sobe um degrau nas escadas.',
+      { codigo: 'INI-3-GLU-B2', nome: 'Construção', foco: 'Primeiros exercícios livres e sobe um degrau nas escadas.',
         progressao: ['3 séries de cada exercício, na faixa de 10 a 12 repetições.',
           'Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10.'],
         dias: [
@@ -22048,7 +22296,7 @@ const TRILHAS_ASSINATURA = {
           { foco: 'B · Superiores · Costas, peito, ombro, braços e abdômen', ex: ['PUXADA ABERTA FRONTAL · 3x10', 'REMADA ARTICULAR ABERTA · 3x10', 'SUPINO INCLINADO NA MÁQUINA · 3x10', 'DESENVOLVIMENTO FRONTAL HALTERES · 2x10', 'ROSCA ALTERNADA COM HALTERES · 2x12', 'TRÍCEPS BARRA NA POLIA · 2x12', 'ABS INFRA CURTO · 3x15'] },
           { foco: 'C · Inferiores · Quadríceps e glúteo', ex: ['AGACHAMENTO SUMÔ · 3x10', 'CADEIRA EXTENSORA · 3x12', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10', 'CADEIRA FLEXORA · 3x12', 'CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15', 'PANTURRILHA SENTADO NA MÁQUINA · 3x15', 'PRANCHA VENTRAL · 3x30s'] }
         ] },
-      { codigo: 'INI-3-B3', nome: 'Evolução', foco: 'Mais carga nos exercícios principais e prepara a passagem pra intermediária.',
+      { codigo: 'INI-3-GLU-B3', nome: 'Evolução', foco: 'Mais carga nos exercícios principais e prepara a passagem pra intermediária.',
         progressao: ['Os 2 primeiros exercícios de cada dia: 3 séries de 8 a 10. Os outros: 10 a 12.',
           'Mesma dupla progressão: bateu o topo da faixa em todas as séries, sobe a carga.',
           'Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível.'],
@@ -22057,6 +22305,1583 @@ const TRILHAS_ASSINATURA = {
           { foco: 'B · Superiores · Costas, peito, ombro, braços e abdômen', ex: ['PUXADA SUPINADA · 3x10', 'REMADA ABERTA COM APOIO · 3x10', 'SUPINO RETO COM HALTERES · 3x10', 'DESENVOLVIMENTO FRONTAL HALTERES · 2x10', 'ROSCA MARTELO COM HALTERES · 2x12', 'TRÍCEPS COM CORDA NA POLIA · 2x12', 'PRANCHA VENTRAL · 3x30s'] },
           { foco: 'C · Inferiores · Quadríceps e glúteo', ex: ['AGACHAMENTO HACK · 3x8', 'AGACHAMENTO SUMÔ · 3x10', 'CADEIRA EXTENSORA · 3x12', 'ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10', 'CADEIRA FLEXORA · 3x12', 'PANTURRILHA SENTADO NA MÁQUINA · 3x15', 'ABS SUPRA · 3x15'] }
         ] }
+    ]
+  },
+  'INI-2-GLU': {
+    "nivel": "Iniciante",
+    "objetivo": "GLU",
+    "freq": 2,
+    "status": "piloto",
+    "divisao": "2 dias de corpo todo (inferiores com ênfase em glúteo e o básico de superiores)",
+    "semana": "Sugestão: A na segunda ou terça, B na quinta ou sexta.",
+    "blocos": [
+      {
+        "codigo": "INI-2-GLU-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício, carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Corpo todo A",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "CADEIRA ABDUTORA · 3x15",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Corpo todo B",
+            "ex": [
+              "AGACHAMENTO PC · 3x12",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "REMADA BAIXA · 3x12",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "ABS SUPRA · 3x15"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-2-GLU-B2",
+        "nome": "Construção",
+        "foco": "Primeiros exercícios livres e sobe um degrau nas escadas.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Corpo todo A",
+            "ex": [
+              "LEG PRESS 45 · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "STIFF NA MÁQUINA · 3x10",
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "SUPINO INCLINADO NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "B · Corpo todo B",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "REMADA ARTICULAR ABERTA · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-2-GLU-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos exercícios principais e prepara a passagem pra intermediária.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 8 a 10. Os outros: 10 a 12.",
+          "Mesma dupla progressão: bateu o topo da faixa em todas as séries, sobe a carga.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Corpo todo A",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x8",
+              "LEG PRESS 45 · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "PUXADA SUPINADA · 3x10",
+              "SUPINO RETO COM HALTERES · 3x10",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "ABS SUPRA · 3x15"
+            ]
+          },
+          {
+            "foco": "B · Corpo todo B",
+            "ex": [
+              "AGACHAMENTO HACK · 3x8",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "REMADA ABERTA COM APOIO · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-4-GLU': {
+    "nivel": "Iniciante",
+    "objetivo": "GLU",
+    "freq": 4,
+    "status": "piloto",
+    "divisao": "3 dias de inferiores e 1 de superiores (ênfase em glúteo, a mesma regra do motor pra 4x)",
+    "semana": "Sugestão: A segunda, B terça, C quinta, D sexta.",
+    "blocos": [
+      {
+        "codigo": "INI-4-GLU-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício, carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "CADEIRA ABDUTORA · 3x15",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro, braços e abdômen",
+            "ex": [
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "REMADA BAIXA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "ROSCA DIRETA COM HALTERES · 2x12",
+              "TRÍCEPS COM CORDA NA POLIA · 2x12",
+              "ABS SUPRA · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO PC · 3x12",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS HORIZONTAL · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "CADEIRA ABDUTORA · 3x15",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-4-GLU-B2",
+        "nome": "Construção",
+        "foco": "Primeiros exercícios livres e sobe um degrau nas escadas.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS 45 · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "STIFF NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA · 3x15",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro, braços e abdômen",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "REMADA ARTICULAR ABERTA · 3x10",
+              "SUPINO INCLINADO NA MÁQUINA · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "ROSCA ALTERNADA COM HALTERES · 2x12",
+              "TRÍCEPS BARRA NA POLIA · 2x12",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS HORIZONTAL · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "CADEIRA FLEXORA · 3x12",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "ABS SUPRA · 3x15"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-4-GLU-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos exercícios principais e prepara a passagem pra intermediária.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 8 a 10. Os outros: 10 a 12.",
+          "Mesma dupla progressão: bateu o topo da faixa em todas as séries, sobe a carga.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x8",
+              "LEG PRESS 45 · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro, braços e abdômen",
+            "ex": [
+              "PUXADA SUPINADA · 3x10",
+              "REMADA ABERTA COM APOIO · 3x10",
+              "SUPINO RETO COM HALTERES · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "ROSCA MARTELO COM HALTERES · 2x12",
+              "TRÍCEPS COM CORDA NA POLIA · 2x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO HACK · 3x8",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Inferiores · Glúteo e posterior",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "STIFF NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA · 3x15",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-5-GLU': {
+    "nivel": "Iniciante",
+    "objetivo": "GLU",
+    "freq": 5,
+    "status": "piloto",
+    "divisao": "3 dias de inferiores e 2 de superiores, alternando",
+    "semana": "Sugestão: de segunda a sexta, na ordem A, B, C, D, E.",
+    "blocos": [
+      {
+        "codigo": "INI-5-GLU-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício, carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "CADEIRA ABDUTORA · 3x15",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro e bíceps",
+            "ex": [
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "ROSCA DIRETA COM HALTERES · 2x12",
+              "ABS SUPRA · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO PC · 3x12",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Superiores · Costas, peito, ombro e tríceps",
+            "ex": [
+              "REMADA BAIXA · 3x12",
+              "VOADOR · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "TRÍCEPS COM CORDA NA POLIA · 2x12",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS HORIZONTAL · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "CADEIRA ABDUTORA · 3x15",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-5-GLU-B2",
+        "nome": "Construção",
+        "foco": "Primeiros exercícios livres e sobe um degrau nas escadas.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS 45 · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "STIFF NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA · 3x15",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro e bíceps",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "SUPINO INCLINADO NA MÁQUINA · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "ROSCA ALTERNADA COM HALTERES · 2x12",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Superiores · Costas, peito, ombro e tríceps",
+            "ex": [
+              "REMADA ARTICULAR ABERTA · 3x10",
+              "SUPINO RETO NA MÁQUINA · 3x10",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "TRÍCEPS BARRA NA POLIA · 2x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS HORIZONTAL · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "CADEIRA FLEXORA · 3x12",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "ABS SUPRA · 3x15"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-5-GLU-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos exercícios principais e prepara a passagem pra intermediária.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 8 a 10. Os outros: 10 a 12.",
+          "Mesma dupla progressão: bateu o topo da faixa em todas as séries, sobe a carga.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x8",
+              "LEG PRESS 45 · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro e bíceps",
+            "ex": [
+              "PUXADA SUPINADA · 3x10",
+              "SUPINO RETO COM HALTERES · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "ROSCA MARTELO COM HALTERES · 2x12",
+              "ABS SUPRA · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO HACK · 3x8",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Superiores · Costas, peito, ombro e tríceps",
+            "ex": [
+              "REMADA ABERTA COM APOIO · 3x10",
+              "SUPINO INCLINADO COM HALTERES · 3x10",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "TRÍCEPS COM CORDA NA POLIA · 2x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Glúteo e posterior",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "STIFF NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA · 3x15",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-6-GLU': {
+    "nivel": "Iniciante",
+    "objetivo": "GLU",
+    "freq": 6,
+    "status": "piloto",
+    "divisao": "3 dias de inferiores e 3 de superiores, alternando",
+    "semana": "Sugestão: de segunda a sábado, na ordem A a F.",
+    "blocos": [
+      {
+        "codigo": "INI-6-GLU-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício, carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "CADEIRA ABDUTORA · 3x15",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro e bíceps",
+            "ex": [
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "ROSCA DIRETA COM HALTERES · 2x12",
+              "ABS SUPRA · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO PC · 3x12",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA MÁQUINA · 3x12",
+              "CADEIRA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Superiores · Costas, peito, ombro e tríceps",
+            "ex": [
+              "REMADA BAIXA · 3x12",
+              "VOADOR · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "TRÍCEPS COM CORDA NA POLIA · 2x12",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS HORIZONTAL · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "CADEIRA ABDUTORA · 3x15",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "F · Superiores · Costas, peito e braços",
+            "ex": [
+              "REMADA FECHADA NA MAQUINA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "ELEVAÇÃO FRONTAL HALTERES · 2x12",
+              "ROSCA MARTELO COM HALTERES · 2x12",
+              "TRÍCEPS BARRA NA POLIA · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-6-GLU-B2",
+        "nome": "Construção",
+        "foco": "Primeiros exercícios livres e sobe um degrau nas escadas.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS 45 · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "STIFF NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA · 3x15",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro e bíceps",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "SUPINO INCLINADO NA MÁQUINA · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "ROSCA ALTERNADA COM HALTERES · 2x12",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Superiores · Costas, peito, ombro e tríceps",
+            "ex": [
+              "REMADA ARTICULAR ABERTA · 3x10",
+              "SUPINO RETO NA MÁQUINA · 3x10",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "TRÍCEPS BARRA NA POLIA · 2x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Glúteo e posterior",
+            "ex": [
+              "LEG PRESS HORIZONTAL · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "CADEIRA FLEXORA · 3x12",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "ABS SUPRA · 3x15"
+            ]
+          },
+          {
+            "foco": "F · Superiores · Costas, peito e braços",
+            "ex": [
+              "REMADA FECHADA COM APOIO · 3x10",
+              "VOADOR · 3x12",
+              "ELEVAÇÃO FRONTAL HALTERES · 2x12",
+              "ROSCA MARTELO COM HALTERES · 2x12",
+              "TRÍCEPS COM CORDA NA POLIA · 2x12",
+              "ABS SUPRA · 3x15"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-6-GLU-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos exercícios principais e prepara a passagem pra intermediária.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 8 a 10. Os outros: 10 a 12.",
+          "Mesma dupla progressão: bateu o topo da faixa em todas as séries, sobe a carga.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Glúteo e posterior",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x8",
+              "LEG PRESS 45 · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA-TRONCO A FRENTE · 3x15",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores · Costas, peito, ombro e bíceps",
+            "ex": [
+              "PUXADA SUPINADA · 3x10",
+              "SUPINO RETO COM HALTERES · 3x10",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x10",
+              "ROSCA MARTELO COM HALTERES · 2x12",
+              "ABS SUPRA · 3x15"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "AGACHAMENTO HACK · 3x8",
+              "CADEIRA EXTENSORA · 3x12",
+              "EXTENSÃO DE QUADRIL NA POLIA COM TRONCO INCLINADO · 3x12",
+              "CAMA FLEXORA · 3x12",
+              "PANTURRILHA SENTADO NA MÁQUINA · 3x15"
+            ]
+          },
+          {
+            "foco": "D · Superiores · Costas, peito, ombro e tríceps",
+            "ex": [
+              "REMADA ABERTA COM APOIO · 3x10",
+              "SUPINO INCLINADO COM HALTERES · 3x10",
+              "ELEVAÇÃO LATERAL COM HALTERES · 2x12",
+              "TRÍCEPS COM CORDA NA POLIA · 2x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Glúteo e posterior",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "STIFF NA MÁQUINA · 3x10",
+              "CADEIRA ABDUTORA · 3x15",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          },
+          {
+            "foco": "F · Superiores · Costas, peito e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "VOADOR · 3x10",
+              "ELEVAÇÃO FRONTAL HALTERES · 2x12",
+              "ROSCA ALTERNADA COM HALTERES · 2x12",
+              "TRÍCEPS BARRA NA POLIA · 2x12",
+              "ABS INFRA CURTO · 3x15"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-2-EMA': {
+    "nivel": "Iniciante",
+    "freq": 2,
+    "objetivo": "EMA",
+    "status": "piloto",
+    "divisao": "2 dias de corpo todo, só multiarticulares e o bi-set de braço",
+    "semana": "Sugestão: A na segunda ou terça, B na quinta ou sexta.",
+    "blocos": [
+      {
+        "codigo": "INI-2-EMA-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos com multiarticulares e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício (o bi-set também), carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Bi-set: faz os dois exercícios em sequência e só depois descansa.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Corpo todo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "Bi-set|||ROSCA DIRETA COM HALTERES · 2x12|||TRÍCEPS TESTA · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Corpo todo",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "REMADA BAIXA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA SCOTT NA MÁQUINA · 2x12|||TRÍCEPS FRANCÊS BILATERAL · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-2-EMA-B2",
+        "nome": "Construção",
+        "foco": "Sobe um degrau nas escadas e o bi-set de braço passa pra 3 séries.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Corpo todo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PUXADA ABERTA FRONTAL · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Corpo todo",
+            "ex": [
+              "AGACHAMENTO HACK · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "REMADA ARTICULAR ABERTA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-2-EMA-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos principais e entra o primeiro método de intensidade: drop set.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 10. Os outros: 3 de 12.",
+          "Drop set só na última série do último exercício dos dias de inferiores: termina a série, baixa a carga (uns 20 a 30%) e continua até perto da falha.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Corpo todo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "AGACHAMENTO HACK · 3x10",
+              "STIFF NA MÁQUINA · 3x12",
+              "PUXADA SUPINADA · 3x12",
+              "SUPINO RETO COM HALTERES · 3x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA COM BARRA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Corpo todo",
+            "ex": [
+              "AGACHAMENTO SUMÔ · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "LEG PRESS 45 · 3x12 · Drop set",
+              "REMADA ABERTA COM APOIO · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-3-EMA': {
+    "nivel": "Iniciante",
+    "freq": 3,
+    "objetivo": "EMA",
+    "status": "piloto",
+    "divisao": "Inferior, superior e inferior, como no SECA 21",
+    "semana": "Sugestão: A na segunda, B na quarta, C na sexta.",
+    "blocos": [
+      {
+        "codigo": "INI-3-EMA-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos com multiarticulares e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício (o bi-set também), carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Bi-set: faz os dois exercícios em sequência e só depois descansa.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "REMADA BAIXA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA DIRETA COM HALTERES · 2x12|||TRÍCEPS TESTA · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-3-EMA-B2",
+        "nome": "Construção",
+        "foco": "Sobe um degrau nas escadas e o bi-set de braço passa pra 3 séries.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO HACK · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x12",
+              "REMADA ARTICULAR ABERTA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-3-EMA-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos principais e entra o primeiro método de intensidade: drop set.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 10. Os outros: 3 de 12.",
+          "Drop set só na última série do último exercício dos dias de inferiores: termina a série, baixa a carga (uns 20 a 30%) e continua até perto da falha.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "AGACHAMENTO HACK · 3x10",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA SUPINADA · 3x10",
+              "REMADA ABERTA COM APOIO · 3x10",
+              "SUPINO RETO COM HALTERES · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA COM BARRA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "LEG PRESS 45 · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-4-EMA': {
+    "nivel": "Iniciante",
+    "freq": 4,
+    "objetivo": "EMA",
+    "status": "piloto",
+    "divisao": "2 de inferiores e 2 de superiores, alternando",
+    "semana": "Sugestão: A segunda, B terça, C quinta, D sexta.",
+    "blocos": [
+      {
+        "codigo": "INI-4-EMA-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos com multiarticulares e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício (o bi-set também), carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Bi-set: faz os dois exercícios em sequência e só depois descansa.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "REMADA BAIXA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA DIRETA COM HALTERES · 2x12|||TRÍCEPS TESTA · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "REMADA FECHADA NA MAQUINA · 3x12",
+              "PUXADA SUPINADA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA SCOTT NA MÁQUINA · 2x12|||TRÍCEPS FRANCÊS BILATERAL · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-4-EMA-B2",
+        "nome": "Construção",
+        "foco": "Sobe um degrau nas escadas e o bi-set de braço passa pra 3 séries.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO HACK · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x12",
+              "REMADA ARTICULAR ABERTA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "REMADA FECHADA COM APOIO · 3x12",
+              "PUXADA SUPINADA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-4-EMA-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos principais e entra o primeiro método de intensidade: drop set.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 10. Os outros: 3 de 12.",
+          "Drop set só na última série do último exercício dos dias de inferiores: termina a série, baixa a carga (uns 20 a 30%) e continua até perto da falha.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "AGACHAMENTO HACK · 3x10",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA SUPINADA · 3x10",
+              "REMADA ABERTA COM APOIO · 3x10",
+              "SUPINO RETO COM HALTERES · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA COM BARRA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "LEG PRESS 45 · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "REMADA FECHADA COM APOIO NA MÁQUINA · 3x10",
+              "SUPINO INCLINADO COM HALTERES · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-5-EMA': {
+    "nivel": "Iniciante",
+    "freq": 5,
+    "objetivo": "EMA",
+    "status": "piloto",
+    "divisao": "3 de inferiores e 2 de superiores, como no SECA 21 5x",
+    "semana": "Sugestão: de segunda a sexta, na ordem A a E.",
+    "blocos": [
+      {
+        "codigo": "INI-5-EMA-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos com multiarticulares e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício (o bi-set também), carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Bi-set: faz os dois exercícios em sequência e só depois descansa.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "REMADA BAIXA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA DIRETA COM HALTERES · 2x12|||TRÍCEPS TESTA · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "REMADA FECHADA NA MAQUINA · 3x12",
+              "PUXADA SUPINADA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA SCOTT NA MÁQUINA · 2x12|||TRÍCEPS FRANCÊS BILATERAL · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Completo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "LEG PRESS 45 · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-5-EMA-B2",
+        "nome": "Construção",
+        "foco": "Sobe um degrau nas escadas e o bi-set de braço passa pra 3 séries.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO HACK · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x12",
+              "REMADA ARTICULAR ABERTA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "REMADA FECHADA COM APOIO · 3x12",
+              "PUXADA SUPINADA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Completo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS 45 · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-5-EMA-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos principais e entra o primeiro método de intensidade: drop set.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 10. Os outros: 3 de 12.",
+          "Drop set só na última série do último exercício dos dias de inferiores: termina a série, baixa a carga (uns 20 a 30%) e continua até perto da falha.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "AGACHAMENTO HACK · 3x10",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA SUPINADA · 3x10",
+              "REMADA ABERTA COM APOIO · 3x10",
+              "SUPINO RETO COM HALTERES · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA COM BARRA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "LEG PRESS 45 · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "REMADA FECHADA COM APOIO NA MÁQUINA · 3x10",
+              "SUPINO INCLINADO COM HALTERES · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Completo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "AGACHAMENTO SUMÔ · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  'INI-6-EMA': {
+    "nivel": "Iniciante",
+    "freq": 6,
+    "objetivo": "EMA",
+    "status": "piloto",
+    "divisao": "3 de inferiores e 3 de superiores, alternando",
+    "semana": "Sugestão: de segunda a sábado, na ordem A a F.",
+    "blocos": [
+      {
+        "codigo": "INI-6-EMA-B1",
+        "nome": "Base",
+        "foco": "Aprender os movimentos com multiarticulares e criar o hábito, quase tudo em máquina.",
+        "progressao": [
+          "Semanas 1 e 2: 2 séries de cada exercício (o bi-set também), carga leve, foco em aprender o movimento.",
+          "Da semana 3 em diante: 3 séries.",
+          "Bi-set: faz os dois exercícios em sequência e só depois descansa.",
+          "Quando completar todas as repetições com boa técnica em 2 treinos seguidos, aumenta um pouco a carga."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "REMADA BAIXA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA DIRETA COM HALTERES · 2x12|||TRÍCEPS TESTA · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "REMADA FECHADA NA MAQUINA · 3x12",
+              "PUXADA SUPINADA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA SCOTT NA MÁQUINA · 2x12|||TRÍCEPS FRANCÊS BILATERAL · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Completo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "LEG PRESS 45 · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          },
+          {
+            "foco": "F · Superiores e braços",
+            "ex": [
+              "REMADA ARTICULAR ABERTA · 3x12",
+              "REMADA BAIXA NEUTRA · 3x12",
+              "SUPINO RETO ARTICULAR · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 2x12|||TRÍCEPS APOIADO · 2x12",
+              "PRANCHA VENTRAL · 3x20s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-6-EMA-B2",
+        "nome": "Construção",
+        "foco": "Sobe um degrau nas escadas e o bi-set de braço passa pra 3 séries.",
+        "progressao": [
+          "3 séries de cada exercício, na faixa de 10 a 12 repetições.",
+          "Dupla progressão: quando chegar a 12 repetições em todas as séries, aumenta a carga e volta pra 10."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "LEG PRESS 45 · 3x12",
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO HACK · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x12",
+              "REMADA ARTICULAR ABERTA · 3x12",
+              "SUPINO INCLINADO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12",
+              "STIFF NA MÁQUINA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "REMADA FECHADA COM APOIO · 3x12",
+              "PUXADA SUPINADA · 3x12",
+              "SUPINO RETO NA MÁQUINA · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Completo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x12",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS 45 · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "F · Superiores e braços",
+            "ex": [
+              "REMADA CURVADA ABERTA NA MÁQUINA · 3x12",
+              "PUXADA ABERTA ARTICULADA · 3x12",
+              "SUPINO INCLINADO ARTICULAR · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA SCOTT NA MÁQUINA · 3x12|||TRÍCEPS APOIADO · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      },
+      {
+        "codigo": "INI-6-EMA-B3",
+        "nome": "Evolução",
+        "foco": "Mais carga nos principais e entra o primeiro método de intensidade: drop set.",
+        "progressao": [
+          "Os 2 primeiros exercícios de cada dia: 3 séries de 10. Os outros: 3 de 12.",
+          "Drop set só na última série do último exercício dos dias de inferiores: termina a série, baixa a carga (uns 20 a 30%) e continua até perto da falha.",
+          "Última semana do bloco: 2 séries de cada (semana mais leve) antes de trocar de bloco ou de nível."
+        ],
+        "dias": [
+          {
+            "foco": "A · Inferiores · Quadríceps e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "AGACHAMENTO HACK · 3x10",
+              "AGACHAMENTO SUMÔ · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "B · Superiores e braços",
+            "ex": [
+              "PUXADA SUPINADA · 3x10",
+              "REMADA ABERTA COM APOIO · 3x10",
+              "SUPINO RETO COM HALTERES · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA DIRETA COM BARRA W · 3x12|||TRÍCEPS TESTA COM BARRA · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "C · Inferiores · Posterior e glúteo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x10",
+              "LEG PRESS 45 · 3x12",
+              "STIFF NA MÁQUINA · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "D · Superiores e braços",
+            "ex": [
+              "PUXADA ABERTA FRONTAL · 3x10",
+              "REMADA FECHADA COM APOIO NA MÁQUINA · 3x10",
+              "SUPINO INCLINADO COM HALTERES · 3x12",
+              "DESENVOLVIMENTO FRONTAL NA MÁQUINA · 2x12",
+              "Bi-set|||ROSCA MARTELO COM HALTERES · 3x12|||TRÍCEPS FRANCÊS BILATERAL · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "E · Inferiores · Completo",
+            "ex": [
+              "ELEVAÇÃO PÉLVICA NA MÁQUINA · 3x10",
+              "AGACHAMENTO SUMÔ · 3x10",
+              "TERRA SUMÔ NA MÁQUINA · 3x12",
+              "LEG PRESS HORIZONTAL · 3x12 · Drop set",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          },
+          {
+            "foco": "F · Superiores e braços",
+            "ex": [
+              "REMADA CURVADA FECHADA NA MÁQUINA · 3x10",
+              "PUXADA ABERTA ARTICULADA · 3x10",
+              "SUPINO RETO ARTICULAR · 3x12",
+              "DESENVOLVIMENTO FRONTAL HALTERES · 2x12",
+              "Bi-set|||ROSCA SCOTT NA MÁQUINA · 3x12|||TRÍCEPS APOIADO · 3x12",
+              "PRANCHA VENTRAL · 3x30s"
+            ]
+          }
+        ]
+      }
     ]
   }
 };
@@ -22067,28 +23892,49 @@ const LIGACOES_TRILHA = [
   { tipo: 'Pra cima', texto: 'Terminou o último bloco, com pelo menos 6 meses de treino e progressão de carga registrada: sobe pra intermediária, no bloco 1 da mesma frequência.' },
   { tipo: 'Volta de pausa', texto: 'Ficou 3 semanas ou mais sem treinar: repete o bloco onde parou, começando pela fase de 2 séries.' }
 ];
-function codigoTrilha(sigla, freq){ return sigla + '-' + freq; }
+const OBJETIVOS_TRILHA = [
+  { sigla: 'EMA', nome: 'Emagrecer', regra: 'Método do SECA 21: multiarticulares e bilaterais, isolado só bíceps e tríceps em bi-set, nada unilateral, nada de glúteo na polia. Fecha o dia com uma prancha. Rest pause só da intermediária em diante.' },
+  { sigla: 'GLU', nome: 'Glúteo', regra: 'Glúteo como primário. Quadríceps e posterior com pelo menos metade do volume dele.' },
+  { sigla: 'QUA', nome: 'Quadríceps', regra: 'Quadríceps como primário, glúteo como 2º grupo, posterior com pelo menos metade.' },
+  { sigla: 'POS', nome: 'Posterior', regra: 'Posterior como primário, com o mesmo equilíbrio dos outros grupos.' }
+];
+const RE_CODIGO_TRILHA = /^(INI|INT|AVA)-(\d)-(EMA|GLU|QUA|POS)(?:-B(\d+))?$/;
+function codigoTrilha(sigla, freq, obj){ return sigla + '-' + freq + '-' + (obj || 'GLU'); }
+function partesDoCodigoTrilha(codigo){
+  const m = RE_CODIGO_TRILHA.exec(String(codigo || ''));
+  return m ? { nivel: m[1], freq: parseInt(m[2], 10), obj: m[3], bloco: m[4] ? parseInt(m[4], 10) : null, trilha: m[1] + '-' + m[2] + '-' + m[3] } : null;
+}
 function proximoPassoDaTrilha(codigoBloco){
-  const m = /^(INI|INT|AVA)-(\d)-B(\d+)$/.exec(String(codigoBloco || ''));
-  if(!m) return null;
-  const t = TRILHAS_ASSINATURA[m[1] + '-' + m[2]];
-  const n = parseInt(m[3], 10);
-  if(t && n < t.blocos.length) return { tipo: 'bloco', codigo: m[1] + '-' + m[2] + '-B' + (n + 1) };
-  const ordem = ['INI', 'INT', 'AVA'], i = ordem.indexOf(m[1]);
+  const c = partesDoCodigoTrilha(codigoBloco);
+  if(!c || !c.bloco) return null;
+  const t = TRILHAS_ASSINATURA[c.trilha];
+  if(t && c.bloco < t.blocos.length) return { tipo: 'bloco', codigo: c.trilha + '-B' + (c.bloco + 1) };
+  const ordem = ['INI', 'INT', 'AVA'], i = ordem.indexOf(c.nivel);
   if(i < 2){
-    const prox = NIVEIS_TRILHA[i + 1], freq = Math.max(parseInt(m[2], 10), prox.freqs[0]);
-    return { tipo: 'nivel', codigo: codigoTrilha(prox.sigla, freq) + '-B1' };
+    const prox = NIVEIS_TRILHA[i + 1], freq = Math.max(c.freq, prox.freqs[0]);
+    return { tipo: 'nivel', codigo: codigoTrilha(prox.sigla, freq, c.obj) + '-B1' };
   }
   return { tipo: 'periodizacao', codigo: null };
 }
+// Pro lado: mesma posição em outra frequência, ou em outro objetivo (ela mudou a ênfase)
 function blocoNaOutraFrequencia(codigoBloco, novaFreq){
-  const m = /^(INI|INT|AVA)-(\d)-B(\d+)$/.exec(String(codigoBloco || ''));
-  if(!m) return null;
-  const nivel = NIVEIS_TRILHA.find(function(n){ return n.sigla === m[1]; });
+  const c = partesDoCodigoTrilha(codigoBloco);
+  if(!c || !c.bloco) return null;
+  const nivel = NIVEIS_TRILHA.find(function(n){ return n.sigla === c.nivel; });
   if(!nivel || nivel.freqs.indexOf(novaFreq) === -1) return null;
-  const t = TRILHAS_ASSINATURA[m[1] + '-' + novaFreq];
-  const n = t ? Math.min(parseInt(m[3], 10), t.blocos.length) : parseInt(m[3], 10);
-  return m[1] + '-' + novaFreq + '-B' + n;
+  const destino = codigoTrilha(c.nivel, novaFreq, c.obj), t = TRILHAS_ASSINATURA[destino];
+  return destino + '-B' + (t ? Math.min(c.bloco, t.blocos.length) : c.bloco);
+}
+function blocoNoOutroObjetivo(codigoBloco, novoObj){
+  const c = partesDoCodigoTrilha(codigoBloco);
+  if(!c || !c.bloco || !OBJETIVOS_TRILHA.some(function(o){ return o.sigla === novoObj; })) return null;
+  const destino = codigoTrilha(c.nivel, c.freq, novoObj), t = TRILHAS_ASSINATURA[destino];
+  return destino + '-B' + (t ? Math.min(c.bloco, t.blocos.length) : c.bloco);
+}
+// Cada linha pode ser normal ("Nome · 3x12 · Drop set") ou bi-set ("Bi-set|||A · 3x12|||B · 3x12")
+function exerciciosDaLinhaTrilha(linha){
+  const p = partesLinhaSeca21(linha);
+  return p.nomes.map(function(n){ return { nome: n, series: p.series, reps: p.reps, metodo: p.metodo, biset: p.biset }; });
 }
 // Confere um bloco contra as regras que o motor da consultoria já usa. Devolve a lista de avisos (vazia = ok).
 function conferirBlocoDaTrilha(trilha, bloco){
@@ -22100,8 +23946,8 @@ function conferirBlocoDaTrilha(trilha, bloco){
   bloco.dias.forEach(function(d){
     if(d.ex.length > tetoEx) avisos.push(bloco.codigo + ' ' + d.foco.split(' · ')[0] + ': ' + d.ex.length + ' exercícios (máximo ' + tetoEx + ').');
     const nomes = {};
-    d.ex.forEach(function(l){
-      const nome = l.split(' · ')[0], series = parseInt(((l.split(' · ')[1] || '').match(/^(\d+)x/) || [])[1], 10) || 0;
+    d.ex.forEach(function(l){ exerciciosDaLinhaTrilha(l).forEach(function(x){
+      const nome = x.nome, series = x.series;
       const e = buscarExercicioNoBanco(nome);
       if(!e){ avisos.push(bloco.codigo + ': "' + nome + '" não está no banco de exercícios.'); return; }
       if(nomes[nome]) avisos.push(bloco.codigo + ': "' + nome + '" repetido no mesmo dia.');
@@ -22111,45 +23957,80 @@ function conferirBlocoDaTrilha(trilha, bloco){
       if(nivel === 'Iniciante' && ehExercicioUnilateral(nome) && !/AFUNDO|MAQUINA|POLIA|CADEIRA|CAMA|GUIAD|ARTICULAD/.test(nomeLimpoDoExercicio(nome).toUpperCase())) avisos.push(bloco.codigo + ': "' + nome + '" é unilateral livre (iniciante só faz unilateral em máquina ou polia).');
       if(nivel === 'Iniciante' && COMPLEXOS_LIVRES_PROG.test(nomeLimpoDoExercicio(nome).toUpperCase())) avisos.push(bloco.codigo + ': "' + nome + '" é livre complexo (fica pra depois).');
       if(series > tetoSeries) avisos.push(bloco.codigo + ': "' + nome + '" com ' + series + ' séries (teto do nível: ' + tetoSeries + ').');
-    });
+    }); });
     const vol = calcularVolumePorGrupoNoDia(d.ex);
     Object.keys(vol).forEach(function(g){ semana[g] = (semana[g] || 0) + vol[g]; });
   });
-  const gluteo = semana['Glúteos'] || 0;
-  if(gluteo > 20 && nivel === 'Iniciante') avisos.push(bloco.codigo + ': ' + gluteo + ' séries de glúteo na semana (iniciante: até 20).');
-  ['Quadríceps', 'Isquiotibiais'].forEach(function(g){
-    if(gluteo && (semana[g] || 0) < Math.ceil(gluteo * 0.5)) avisos.push(bloco.codigo + ': ' + g + ' com ' + (semana[g] || 0) + ' séries, menos da metade das ' + gluteo + ' de glúteo.');
-  });
+  const obj = trilha.objetivo || 'GLU';
+  if(obj === 'EMA'){
+    // As mesmas regras do SECA 21 (multiarticular, bi-set só de braço, sem unilateral, sem polia, métodos)
+    // A prancha (combinada com o Thiago) fecha o dia: fica fora da regra do multiarticular, mas só no fim
+    bloco.dias.forEach(function(d){ d.ex.forEach(function(l, k){ if(/^PRANCHA/.test(partesLinhaSeca21(l).nomes[0].toUpperCase()) && k !== d.ex.length - 1) avisos.push(bloco.codigo + ' ' + d.foco.split(' · ')[0] + ': a prancha tem que ser o último exercício do dia.'); }); });
+    conferirRegrasSeca21({ nivel: nivel, dias: bloco.dias.map(function(d){ return { n: d.foco.split(' · ')[0], ex: d.ex.filter(function(l){ return !/^PRANCHA/.test(partesLinhaSeca21(l).nomes[0].toUpperCase()); }) }; }) }).forEach(function(it){
+      if(!it.ok) avisos.push(bloco.codigo + ': ' + it.texto + ' (' + it.detalhe + ').');
+    });
+    if(nivel === 'Iniciante') bloco.dias.forEach(function(d){ d.ex.forEach(function(l){ const p = partesLinhaSeca21(l);
+      if(!p.biset && /REST PAUSE/i.test(p.metodo)) avisos.push(bloco.codigo + ': rest pause em "' + p.nomes[0] + '" (iniciante não usa).'); }); });
+  } else {
+    const primario = { GLU: 'Glúteos', QUA: 'Quadríceps', POS: 'Isquiotibiais' }[obj];
+    const prim = semana[primario] || 0;
+    if(prim > 20 && nivel === 'Iniciante') avisos.push(bloco.codigo + ': ' + prim + ' séries de ' + primario + ' na semana (iniciante: até 20).');
+    ['Glúteos', 'Quadríceps', 'Isquiotibiais'].filter(function(g){ return g !== primario; }).forEach(function(g){
+      if(prim && (semana[g] || 0) < Math.ceil(prim * 0.5)) avisos.push(bloco.codigo + ': ' + g + ' com ' + (semana[g] || 0) + ' séries, menos da metade das ' + prim + ' de ' + primario + '.');
+      if((semana[g] || 0) > prim) avisos.push(bloco.codigo + ': ' + g + ' com mais volume (' + semana[g] + ') que o primário, ' + primario + ' (' + prim + ').');
+    });
+  }
   return { avisos: avisos, volume: semana };
 }
 // O que mudou de um bloco pro outro (pra mostrar na revisão e, depois, no recado da aluna)
 function mudancasEntreBlocos(anterior, atual){
-  const nomesDe = function(b){ const s = {}; b.dias.forEach(function(d){ d.ex.forEach(function(l){ s[l.split(' · ')[0]] = true; }); }); return s; };
+  const nomesDe = function(b){ const s = {}; b.dias.forEach(function(d){ d.ex.forEach(function(l){ exerciciosDaLinhaTrilha(l).forEach(function(x){ s[x.nome] = true; }); }); }); return s; };
   const a = nomesDe(anterior), b = nomesDe(atual);
   return { entram: Object.keys(b).filter(function(n){ return !a[n]; }), saem: Object.keys(a).filter(function(n){ return !b[n]; }) };
 }
-let trilhaAbertaNoPainel = 'INI-3';
+let trilhaAbertaNoPainel = 'INI-3-EMA';
 function renderTrilhasAssinatura(){
   const area = document.getElementById('trilhas-area');
   if(area) area.innerHTML = htmlTrilhasAssinatura(trilhaAbertaNoPainel);
 }
 function abrirTrilhaNoPainel(codigo){ trilhaAbertaNoPainel = codigo; renderTrilhasAssinatura(); }
+function trocarObjetivoNoPainel(obj){
+  const c = partesDoCodigoTrilha(trilhaAbertaNoPainel) || { nivel: 'INI', freq: 3 };
+  const mesmo = codigoTrilha(c.nivel, c.freq, obj);
+  const primeiro = Object.keys(TRILHAS_ASSINATURA).filter(function(k){ return TRILHAS_ASSINATURA[k].objetivo === obj; })[0];
+  trilhaAbertaNoPainel = TRILHAS_ASSINATURA[mesmo] ? mesmo : (primeiro || mesmo);
+  renderTrilhasAssinatura();
+}
+// Uma linha do treino na revisão (bi-set mostra os 2 exercícios juntos; método aparece embaixo)
+function htmlLinhaDaTrilha(l, novos){
+  const p = partesLinhaSeca21(l);
+  const marca = function(n){ return escaparHtmlFicha(n) + (novos && novos.indexOf(n) !== -1 ? ' <small style="color:var(--success,#7FB77E);">novo</small>' : ''); };
+  const nome = p.biset ? '<small style="color:var(--gold-soft,#F0CF8E);font-weight:700;">BI-SET</small><br>' + marca(p.nomes[0]) + '<br>+ ' + marca(p.nomes[1]) : marca(p.nomes[0]);
+  const metodo = !p.biset && p.metodo ? '<br><small style="color:#E2A33D;">' + escaparHtmlFicha(p.metodo) + ' na última série</small>' : '';
+  return '<div style="font-size:12px;padding:3px 0;display:flex;gap:8px;justify-content:space-between;"><span>' + nome + metodo + '</span><b style="white-space:nowrap;">' + p.series + 'x' + p.reps + '</b></div>';
+}
 function htmlTrilhasAssinatura(aberta){
   const freqs = [2, 3, 4, 5, 6];
-  let h = '<div class="info-box" style="overflow-x:auto;"><p class="section-label" style="margin-top:0;">A árvore</p><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:460px;"><tr><th style="text-align:left;padding:6px;"></th>' +
+  const ca = partesDoCodigoTrilha(aberta) || { obj: 'EMA' };
+  const objAtual = OBJETIVOS_TRILHA.find(function(o){ return o.sigla === ca.obj; }) || OBJETIVOS_TRILHA[0];
+  let h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + OBJETIVOS_TRILHA.map(function(o){
+    const n = Object.keys(TRILHAS_ASSINATURA).filter(function(k){ return TRILHAS_ASSINATURA[k].objetivo === o.sigla; }).length;
+    return '<span class="chip' + (o.sigla === objAtual.sigla ? ' active' : '') + '" onclick="trocarObjetivoNoPainel(\'' + o.sigla + '\')">' + o.nome + '<b> ' + n + '</b></span>';
+  }).join('') + '</div><p class="txt" style="font-size:12px;margin:0 0 10px;"><b>' + objAtual.nome + ':</b> ' + escaparHtmlFicha(objAtual.regra) + '</p>';
+  h += '<div class="info-box" style="overflow-x:auto;"><p class="section-label" style="margin-top:0;">A árvore · ' + objAtual.nome + '</p><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:460px;"><tr><th style="text-align:left;padding:6px;"></th>' +
     freqs.map(function(f){ return '<th style="padding:6px;color:var(--text-faint);font-weight:600;">' + f + 'x</th>'; }).join('') + '</tr>' +
     NIVEIS_TRILHA.map(function(n){
       return '<tr><td style="padding:6px;font-weight:700;">' + n.nome + '</td>' + freqs.map(function(f){
         if(n.freqs.indexOf(f) === -1) return '<td style="padding:6px;text-align:center;color:var(--text-faint);">·</td>';
-        const cod = codigoTrilha(n.sigla, f), t = TRILHAS_ASSINATURA[cod];
+        const cod = codigoTrilha(n.sigla, f, objAtual.sigla), t = TRILHAS_ASSINATURA[cod];
         const estilo = cod === aberta ? 'background:var(--gold-soft,#F0CF8E);color:#1A160F;' : (t ? 'background:rgba(240,207,142,.14);color:var(--gold-soft,#F0CF8E);' : 'color:var(--text-faint);border:1px dashed var(--border,#2A261E);');
-        return '<td style="padding:4px;text-align:center;"><span ' + (t ? 'onclick="abrirTrilhaNoPainel(\'' + cod + '\')" ' : '') + 'style="display:inline-block;min-width:58px;padding:6px 8px;border-radius:8px;' + (t ? 'cursor:pointer;' : '') + estilo + '"><b>' + cod + '</b><br><small>' + (t ? t.blocos.length + ' blocos' : 'a montar') + '</small></span></td>';
+        return '<td style="padding:4px;text-align:center;"><span ' + (t ? 'onclick="abrirTrilhaNoPainel(\'' + cod + '\')" ' : '') + 'style="display:inline-block;min-width:58px;padding:6px 8px;border-radius:8px;' + (t ? 'cursor:pointer;' : '') + estilo + '"><b>' + cod.slice(0, 5) + '</b><br><small>' + (t ? t.blocos.length + ' blocos' : 'a montar') + '</small></span></td>';
       }).join('') + '</tr>';
     }).join('') + '</table>' +
     '<p class="txt" style="font-size:11.5px;margin:8px 0 0;">' + LIGACOES_TRILHA.map(function(l){ return '<b>' + l.tipo + ':</b> ' + escaparHtmlFicha(l.texto); }).join('<br>') + '</p></div>';
   const t = TRILHAS_ASSINATURA[aberta];
   if(!t) return h;
-  h += '<p class="section-label" style="margin-top:16px;">' + aberta + ' · ' + t.nivel + ' ' + t.freq + 'x por semana' + (t.status === 'piloto' ? ' <span class="tag" style="font-size:10.5px;">piloto pra revisar</span>' : '') + '</p>' +
+  h += '<p class="section-label" style="margin-top:16px;">' + aberta + ' · ' + t.nivel + ' ' + t.freq + 'x por semana · ' + objAtual.nome + (t.status === 'piloto' ? ' <span class="tag" style="font-size:10.5px;">piloto pra revisar</span>' : '') + '</p>' +
     '<div class="info-box"><p class="txt" style="margin:0;">' + escaparHtmlFicha(t.divisao) + '. ' + escaparHtmlFicha(t.semana) + ' Cada bloco dura de ' + DURACAO_BLOCO_TRILHA.minimoDias + ' a ' + DURACAO_BLOCO_TRILHA.maximoDias + ' dias.</p></div>';
   t.blocos.forEach(function(b, i){
     const conf = conferirBlocoDaTrilha(t, b);
@@ -22159,13 +24040,12 @@ function htmlTrilhasAssinatura(aberta){
       '<p class="txt" style="margin:2px 0 8px;">' + escaparHtmlFicha(b.foco) + '</p>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">' + b.dias.map(function(d){
         return '<div style="border:1px solid var(--border,#2A261E);border-radius:10px;padding:10px;"><p style="font-size:12.5px;font-weight:700;margin:0 0 6px;">' + escaparHtmlFicha(d.foco) + '</p>' +
-          d.ex.map(function(l){ const p = l.split(' · '); const novo = mud && mud.entram.indexOf(p[0]) !== -1;
-            return '<div style="font-size:12px;padding:3px 0;display:flex;gap:8px;justify-content:space-between;"><span>' + escaparHtmlFicha(p[0]) + (novo ? ' <small style="color:var(--success,#7FB77E);">novo</small>' : '') + '</span><b style="white-space:nowrap;">' + escaparHtmlFicha(p[1] || '') + '</b></div>'; }).join('') + '</div>';
+          d.ex.map(function(l){ return htmlLinhaDaTrilha(l, mud ? mud.entram : null); }).join('') + '</div>';
       }).join('') + '</div>' +
       '<p class="txt" style="font-size:12px;margin:10px 0 0;"><b>Progressão dentro do bloco:</b><br>' + b.progressao.map(escaparHtmlFicha).join('<br>') + '</p>' +
       '<p class="txt" style="font-size:12px;margin:8px 0 0;"><b>Semana:</b> ' + ['Glúteos', 'Quadríceps', 'Isquiotibiais', 'Costas', 'Peito', 'Ombros', 'Bíceps', 'Tríceps'].filter(function(g){ return conf.volume[g]; }).map(function(g){ return g + ' ' + conf.volume[g]; }).join(' · ') + ' séries</p>' +
       (conf.avisos.length ? '<p class="txt" style="font-size:12px;margin:8px 0 0;color:#E2A33D;">' + conf.avisos.map(escaparHtmlFicha).join('<br>') + '</p>' : '<p class="txt" style="font-size:12px;margin:8px 0 0;color:var(--success,#7FB77E);">Confere com as regras do motor.</p>') +
-      '<p class="txt" style="font-size:12px;margin:8px 0 0;"><b>Depois:</b> ' + (prox ? (prox.tipo === 'bloco' ? 'vai pro ' + prox.codigo : (prox.tipo === 'nivel' ? 'sobe de nível, pro ' + prox.codigo + (TRILHAS_ASSINATURA[prox.codigo.slice(0, 5)] ? '' : ' (ainda a montar)') : 'periodização da avançada')) : '') + '</p></div>';
+      '<p class="txt" style="font-size:12px;margin:8px 0 0;"><b>Depois:</b> ' + (prox ? (prox.tipo === 'bloco' ? 'vai pro ' + prox.codigo : (prox.tipo === 'nivel' ? 'sobe de nível, pro ' + prox.codigo + (TRILHAS_ASSINATURA[partesDoCodigoTrilha(prox.codigo).trilha] ? '' : ' (ainda a montar)') : 'periodização da avançada')) : '') + '</p></div>';
   });
   return h;
 }
