@@ -1298,7 +1298,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DM-LINKS-FIXOS</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DN-AUDITORIA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2268,7 +2268,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DM-LINKS-FIXOS';
+const VERSAO_APP = '2026-12-12-DN-AUDITORIA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -3025,7 +3025,7 @@ function avaliarMotor8(nome){
     if(prog.diasConcluidos[s] != null || prog.nutricao[s] != null) semanasComDado.push(s);
   }
   if(semanasComDado.length < 3){
-    return { veredito: 'sem-dados', texto: 'Ainda sem dados suficientes pra avaliar — precisa de pelo menos 3 semanas de histórico.' };
+    return { veredito: 'sem-dados', texto: 'Ainda sem dados suficientes pra avaliar, precisa de pelo menos 3 semanas de histórico.' };
   }
 
   // Progressão de carga: entre os registros dessas semanas, proporção de "Aumentar carga" vs estagnado/reduzido
@@ -3068,15 +3068,15 @@ function avaliarMotor8(nome){
     return { veredito: 'continuar', texto: 'Progressão de carga respondendo bem nas últimas ' + semanasComDado.length + ' semanas.' };
   }
   if(constanciaBoa === false){
-    return { veredito: 'continuar', texto: 'Progressão de carga estagnada, mas a constância caiu nas últimas semanas (' + Math.round((constanciaMedia||0)*100) + '%) — esse é o gargalo mais provável, não a estratégia de treino.' };
+    return { veredito: 'continuar', texto: 'Progressão de carga estagnada, mas a constância caiu nas últimas semanas (' + Math.round((constanciaMedia||0)*100) + '%), esse é o gargalo mais provável, não a estratégia de treino.' };
   }
   if(recuperacaoBoa === false){
-    return { veredito: 'continuar', texto: 'Progressão de carga estagnada, mas os check-ins apontam recuperação/sono comprometidos nas últimas semanas — vale olhar isso antes de mexer no treino.' };
+    return { veredito: 'continuar', texto: 'Progressão de carga estagnada, mas os check-ins apontam recuperação/sono comprometidos nas últimas semanas, vale olhar isso antes de mexer no treino.' };
   }
   if(constanciaBoa === true && recuperacaoBoa !== false){
     return { veredito: 'investigar', texto: 'Constância e recuperação estão boas, mas a carga está travada há ' + semanasComDado.length + ' semanas. Pode ser hora de reavaliar volume, intensidade ou método antes de trocar exercício.' };
   }
-  return { veredito: 'continuar', texto: 'Dados ainda incompletos pra isolar a causa da estagnação — segue acompanhando mais um ciclo.' };
+  return { veredito: 'continuar', texto: 'Dados ainda incompletos pra isolar a causa da estagnação, segue acompanhando mais um ciclo.' };
 }
 
 // ===== AUDITOR DE PRESCRIÇÃO (v1): patologia confirmada x exercícios do treino =====
@@ -3126,7 +3126,7 @@ function renderAuditorPatologia(a){
   if(resultado.encontrados.length === 0) return '';
   return '<div class="info-box" style="margin-bottom:14px;border-color:#E2A33D;">' +
     '<p class="lbl" style="color:#E2A33D;">⚠ Auditor de prescrição · revisar</p>' +
-    '<p class="txt">Patologia confirmada: <b>' + resultado.patologia.nome + '</b>. Esses exercícios do treino atual carregam a região afetada — vale conferir se algum entra na lista de evitar antes de manter:</p>' +
+    '<p class="txt">Patologia confirmada: <b>' + resultado.patologia.nome + '</b>. Esses exercícios do treino atual carregam a região afetada, vale conferir se algum entra na lista de evitar antes de manter:</p>' +
     '<p class="txt" style="font-size:11px;color:var(--text-faint);margin-bottom:8px;"><b>Evitar (segundo o catálogo):</b> ' + resultado.patologia.evitar + '</p>' +
     resultado.encontrados.map(function(e){
       return '<p class="txt" style="font-size:12px;margin:2px 0;">• ' + e.nome + ' <span style="color:var(--text-faint);">(' + e.dia + ')</span></p>';
@@ -4306,7 +4306,7 @@ function avancarParaPesoMuscular(pulou){
   }
   const container = document.getElementById('pergunta-composicao');
   container.innerHTML = '<p class="lbl">E o peso muscular específico? (em kg, aparece nas avaliações antropométricas)</p>' +
-    '<p class="txt" style="font-size:11px;color:var(--text-faint);margin-top:-4px;">Diferente de massa magra — se não souber, pode pular</p>' +
+    '<p class="txt" style="font-size:11px;color:var(--text-faint);margin-top:-4px;">Diferente de massa magra, se não souber, pode pular</p>' +
     '<div class="form-group"><input class="form-input" id="input-composicao-pesomuscular" type="text" inputmode="decimal" step="0.1" placeholder="Ex: 24.8"></div>' +
     '<div style="display:flex;gap:8px;">' +
       '<button class="btn-gold" style="flex:1;" onclick="finalizarComGorduraEMassa()">Salvar</button>' +
@@ -6586,7 +6586,7 @@ const CATALOGO_PERGUNTAS_PERFIL_DNA = [
   { id: 'objetivo_prazo', categoria: 'objetivo', texto: 'Pensando nos próximos 3 meses, qual é a UMA coisa que mais te deixaria orgulhosa de ter conquistado?' },
   { id: 'objetivo_progresso', categoria: 'objetivo', texto: 'Você sente que está vendo o progresso que esperava, ou a expectativa era diferente?' },
   { id: 'corpo_relacao', categoria: 'autoimagem', texto: 'Hoje, como está sua relação com o espelho: mais leve, mais dura, ou nem pensa muito nisso?' },
-  { id: 'rotina_trabalho', categoria: 'rotina', texto: 'Como é a sua rotina de trabalho ou estudo — ela ajuda ou atrapalha seus treinos?' },
+  { id: 'rotina_trabalho', categoria: 'rotina', texto: 'Como é a sua rotina de trabalho ou estudo, ela ajuda ou atrapalha seus treinos?' },
   { id: 'alimentacao_fim_semana', categoria: 'obstaculo', texto: 'Nos fins de semana, sua alimentação costuma mudar muito em relação à semana?' },
   // 09/12: pra alimentar o relatório e a árvore
   { id: 'cintura_cm', categoria: 'medida', texto: 'Se tiver uma fita métrica, mede tua cintura na altura do umbigo e me fala quantos cm deu.' },
@@ -7100,7 +7100,7 @@ function gerarRespostaCheckIn(nome, vaiTreinar){
       { t: 'Tudo bem, descansar às vezes também importa. Só não esquece: resultado vem de constância, não de treino perfeito. Te vejo amanhã?', p: true },
       { t: 'Sem problema, ' + primeiroNome + '. Só lembrando que é a repetição que constrói o resultado que você quer, não um dia isolado. Amanhã a gente retoma?', p: true },
       { t: 'Tranquilo, ' + primeiroNome + '. Um dia não define nada, mas não deixa virar dois. Amanhã tem treino?', p: true },
-      { t: 'Beleza, descanso de vez em quando faz parte. Só não deixa esfriar, viu? Amanhã a gente encara?', p: true },
+      { t: 'Beleza, descanso de vez em quando faz parte. Só não deixa esfriar. Amanhã a gente encara?', p: true },
       { t: primeiroNome + ', tudo bem por hoje. Só lembra que resultado é feito de dias como amanhã. Confirma pra mim?', p: true }
     ];
     return escolherSemRepetirUltima(variasPrimeiraFalta, prog, 'nao_primeira');
@@ -8866,7 +8866,7 @@ function aplicarEstruturaParaTodasDoDesafio(n){
 
   const afetadas = alunasPersonal.filter(function(a){ return a.desafioTreinos && a.desafioTreinos[n] && estaNoSecaEmpina(a) && a.desafioAtivo.frequencia === freq; });
   const mensagemConfirmacao = 'Isso vai salvar essa versão como modelo oficial da Estrutura ' + n + ' (' + freq + 'x), e aplicar pra ' +
-    afetadas.length + ' aluna(s) que já têm essa estrutura nessa mesma frequência — o que elas tinham antes será substituído. Continuar?';
+    afetadas.length + ' aluna(s) que já têm essa estrutura nessa mesma frequência, o que elas tinham antes será substituído. Continuar?';
   if(!confirm(mensagemConfirmacao)) return;
 
   modelosMestreSecaEmpina[chave] = JSON.parse(JSON.stringify(semanaEditada));
@@ -13262,7 +13262,7 @@ function renderHistoricoPrioridade(a){
   const nomeCampo = { enfase: 'Ênfase', secundario: 'Secundário', enfaseSuperiores: 'Ênfase de Superiores' };
   let html = '<p class="section-label" style="margin-top:22px;">Histórico de mudança de prioridade</p>';
   html += a.historicoPrioridade.slice().reverse().map(function(h){
-    return '<div class="list-item"><span>' + (nomeCampo[h.campo] || h.campo) + ': ' + (h.de || '—') + ' → <b>' + (h.para || '—') + '</b></span><span class="tag">' + h.data + '</span></div>';
+    return '<div class="list-item"><span>' + (nomeCampo[h.campo] || h.campo) + ': ' + (h.de || '-') + ' → <b>' + (h.para || '-') + '</b></span><span class="tag">' + h.data + '</span></div>';
   }).join('');
   return html;
 }
@@ -13550,7 +13550,7 @@ async function outrasFichasNaMesmaConta(authId, email){
 async function sincronizarTreinoComSupabase(a, opcoes){
   try { atualizarExerciciosDesde(a); salvarPerfilAlunaNoSupabase(a.nome); } catch(e){} // 30/11: desde quando cada exercício está no treino
   if(!supabaseClient){ mostrarConfirmacaoSalvamento(false, 'Sem conexão com o Supabase agora.'); return { ok: false, motivo: 'sem conexão' }; }
-  if(!(await garantirSessaoValida())){ mostrarConfirmacaoSalvamento(false, 'Sessão inválida — o ajuste não foi salvo. Entra de novo.'); return { ok: false, motivo: 'sessão inválida' }; }
+  if(!(await garantirSessaoValida())){ mostrarConfirmacaoSalvamento(false, 'Sessão inválida, o ajuste não foi salvo. Entra de novo.'); return { ok: false, motivo: 'sessão inválida' }; }
   if(!a.email){ mostrarConfirmacaoSalvamento(false, 'Essa aluna não tem e-mail cadastrado, não dá pra salvar no banco.'); return { ok: false, motivo: 'sem e-mail' }; }
   try {
     let { data: alunaRow, error: erroBusca } = await supabaseClient.from('alunas').select('auth_id').eq('email', a.email).maybeSingle();
@@ -14303,7 +14303,7 @@ function confirmarProgressaoManual(nomeAluna){
   salvarPerfilAlunaNoSupabase(nomeAluna);
   gerarTreinoAutomaticoParaAluna(nomeAluna, { progredir: true, ignorarSituacao: true, jaContou: true });
   if(a.telefone) enviarWhatsApp(a.telefone, templatesAvisos.treinoProgredido(a));
-  enviarAvisoInApp(nomeAluna, 'Seu treino acabou de ser atualizado, com evolução de carga/variedade. Já pode conferir! 💪', 'ajuste_treino');
+  enviarAvisoInApp(nomeAluna, 'Seu treino acabou de ser atualizado, com evolução de carga/variedade. Já pode conferir!', 'ajuste_treino');
 }
 
 // =====================================================================================
@@ -15716,7 +15716,7 @@ async function auditarVolumePosteriores(){
   });
 
   if(semPosterior.length === 0 && abaixoDoMinimo.length === 0){
-    area.innerHTML = '<div class="info-box" style="border-color:var(--success);"><p class="lbl" style="color:var(--success);">✓ Nenhum problema encontrado</p><p class="txt">Revisei ' + comTreino.length + ' treino(s) — todas com pelo menos 50% do volume de quadríceps em posteriores.</p></div>';
+    area.innerHTML = '<div class="info-box" style="border-color:var(--success);"><p class="lbl" style="color:var(--success);">✓ Nenhum problema encontrado</p><p class="txt">Revisei ' + comTreino.length + ' treino(s), todas com pelo menos 50% do volume de quadríceps em posteriores.</p></div>';
     return;
   }
 
@@ -15729,7 +15729,7 @@ async function auditarVolumePosteriores(){
     html += '<div class="info-box" style="border-color:#E2A33D;"><p class="lbl" style="color:#E2A33D;">⚠ ' + abaixoDoMinimo.length + ' aluna(s) com posterior abaixo de 50% do volume de quadríceps</p>' +
       '<p class="txt" style="font-size:11px;color:var(--text-faint);">' + abaixoDoMinimo.join('; ') + '</p></div>';
   }
-  html += '<p class="txt" style="font-size:11px;margin-top:8px;color:var(--text-faint);">Esses são treinos gerados antes dessa regra dos 50% entrar em vigor no motor. A auditoria já identifica certo — mas o motor de geração ainda precisa ser atualizado numa próxima etapa pra já nascer respeitando essa proporção (por enquanto ele só garante 1 exercício fixo, sem relação com o volume de quadríceps).</p>';
+  html += '<p class="txt" style="font-size:11px;margin-top:8px;color:var(--text-faint);">Esses são treinos gerados antes dessa regra dos 50% entrar em vigor no motor. A auditoria já identifica certo, mas o motor de geração ainda precisa ser atualizado numa próxima etapa pra já nascer respeitando essa proporção (por enquanto ele só garante 1 exercício fixo, sem relação com o volume de quadríceps).</p>';
   area.innerHTML = html;
 }
 
@@ -15751,12 +15751,12 @@ async function verificarReplicasDeTreino(){
   const replicasEncontradas = Object.values(fingerprints).filter(function(grupo){ return grupo.length > 1; });
 
   if(replicasEncontradas.length === 0){
-    area.innerHTML = '<div class="info-box" style="border-color:var(--success);"><p class="lbl" style="color:var(--success);">✓ Nenhuma réplica encontrada</p><p class="txt">Cruzei ' + comTreino.length + ' treinos — todos são únicos, exercício por exercício, dia por dia.</p></div>';
+    area.innerHTML = '<div class="info-box" style="border-color:var(--success);"><p class="lbl" style="color:var(--success);">✓ Nenhuma réplica encontrada</p><p class="txt">Cruzei ' + comTreino.length + ' treinos, todos são únicos, exercício por exercício, dia por dia.</p></div>';
     return;
   }
 
   let html = '<div class="info-box" style="border-color:#E2A33D;"><p class="lbl" style="color:#E2A33D;">⚠ ' + replicasEncontradas.length + ' grupo(s) de réplica encontrado(s)</p>' +
-    '<p class="txt" style="font-size:11px;color:var(--text-faint);">Essas alunas têm o treino idêntico, exercício por exercício, em todos os dias — vale progredir uma delas manualmente pra diferenciar.</p></div>';
+    '<p class="txt" style="font-size:11px;color:var(--text-faint);">Essas alunas têm o treino idêntico, exercício por exercício, em todos os dias, vale progredir uma delas manualmente pra diferenciar.</p></div>';
   replicasEncontradas.forEach(function(grupo){
     html += '<div class="list-item" style="flex-direction:column;align-items:stretch;margin-top:8px;">' +
       '<p style="font-size:12px;font-weight:600;margin:0 0 4px;">' + grupo.length + ' alunas com o mesmo treino:</p>' +
@@ -15818,7 +15818,7 @@ async function executarGeracaoEmMassa(elegiveis, rotuloAcao, opcoesMassa){
     : '') +
   (resultados.comPendencia.length > 0
     ? '<div class="info-box" style="border-color:#C9784A;margin-top:8px;">' +
-        '<p class="lbl" style="color:#C9784A;">⚠ ' + resultados.comPendencia.length + ' aluna(s) com pendência na auditoria — revisar antes de considerar pronto</p>' +
+        '<p class="lbl" style="color:#C9784A;">⚠ ' + resultados.comPendencia.length + ' aluna(s) com pendência na auditoria, revisar antes de considerar pronto</p>' +
         resultados.comPendencia.map(function(p){
           return '<p class="txt" style="font-size:11.5px;margin-top:8px;"><b>' + p.nome + '</b><br>' + p.itens.map(function(i){ return '· ' + i; }).join('<br>') + '</p>';
         }).join('') +
@@ -16162,6 +16162,7 @@ async function enviarTodosRelatoriosProSuporte(){
     const r = await enviarWhatsApp(TELEFONE_SUPORTE_RELATORIOS, relatorios.textos[nomes[i]]);
     if(r && (r.sucesso || r.ok)){ relatorios.enviados[nomes[i]] = true; n++; }
     else break; // recusou: para a fila, não insiste (insistir é o que bloqueia o número)
+    if(i < nomes.length - 1) await pausaEntreEnviosWhatsApp(); // 12/12: mesma pausa dos outros envios em massa (5 a 20 s, 1 min a cada 10)
   }
   renderRelatorios();
   return n;
@@ -16423,7 +16424,7 @@ function moverExercicioTreino(diaIndex, exIndex, direcao){
   } catch(erroAoMover){
     console.error('[Erro ao mover exercício]', erroAoMover);
     registrarErroNoBanco(erroAoMover);
-    mostrarConfirmacaoSalvamento(false, 'Não consegui mover esse exercício agora. Fecha e abre a ficha dela de novo — nada foi perdido.');
+    mostrarConfirmacaoSalvamento(false, 'Não consegui mover esse exercício agora. Fecha e abre a ficha dela de novo, nada foi perdido.');
   }
 }
 
@@ -16462,7 +16463,7 @@ function removerExercicioTreino(diaIndex, exIndex){
     // isso é só uma edição de treino, sempre recuperável fechando e abrindo a ficha de novo.
     console.error('[Erro ao remover exercício]', erroAoRemover);
     registrarErroNoBanco(erroAoRemover);
-    mostrarConfirmacaoSalvamento(false, 'Não consegui remover esse exercício agora. Fecha e abre a ficha dela de novo — nada foi perdido.');
+    mostrarConfirmacaoSalvamento(false, 'Não consegui remover esse exercício agora. Fecha e abre a ficha dela de novo, nada foi perdido.');
   }
 }
 
@@ -17083,7 +17084,7 @@ function confirmarSubstituicao(diaIndex, exIndex, novoNome){
   } catch(erroAoTrocar){
     console.error('[Erro ao trocar exercício]', erroAoTrocar);
     registrarErroNoBanco(erroAoTrocar);
-    mostrarConfirmacaoSalvamento(false, 'Não consegui trocar esse exercício agora. Fecha e abre a ficha dela de novo — nada foi perdido.');
+    mostrarConfirmacaoSalvamento(false, 'Não consegui trocar esse exercício agora. Fecha e abre a ficha dela de novo, nada foi perdido.');
   }
 }
 
@@ -17728,7 +17729,7 @@ function aplicarMetodoExercicio(di, ei, metodo){
   } catch(erroAoAplicarMetodo){
     console.error('[Erro ao aplicar método]', erroAoAplicarMetodo);
     registrarErroNoBanco(erroAoAplicarMetodo);
-    mostrarConfirmacaoSalvamento(false, 'Não consegui aplicar esse método agora. Fecha e abre a ficha dela de novo — nada foi perdido.');
+    mostrarConfirmacaoSalvamento(false, 'Não consegui aplicar esse método agora. Fecha e abre a ficha dela de novo, nada foi perdido.');
   }
 }
 
@@ -17922,7 +17923,7 @@ function renderFerramentaTabata(a){
   if(!a.treinoAtual || !a.treinoAtual.dias) return '<div class="info-box"><p class="txt" style="color:var(--text-faint);">Gere um treino primeiro pra poder transformar um dos dias em Tabata.</p></div>';
   const idSufixo = a.nome.replace(/[^a-zA-Z0-9]/g,'');
   const opcoesDias = a.treinoAtual.dias.map(function(d, di){
-    return '<option value="' + di + '">' + d.n + ' — ' + d.foco + '</option>';
+    return '<option value="' + di + '">' + d.n + ' · ' + d.foco + '</option>';
   }).join('');
   return '<div class="info-box" style="border-color:#C9784A;">' +
     '<p class="txt" style="color:#C9784A;font-weight:600;margin-bottom:8px;"><i class="ti ti-alert-triangle" style="vertical-align:-2px;margin-right:4px;"></i>Atenção: isso substitui TODOS os exercícios do dia escolhido por um treino Tabata de casa. Não dá pra desfazer.</p>' +
@@ -18613,7 +18614,7 @@ function renderBlocoPeriodizacao(a){
     } else if(m8.veredito !== 'sem-dados'){
       html += '<div class="info-box" style="margin-top:8px;border-color:var(--border-strong);">' +
         '<p class="lbl">Segunda opinião · Motor 8</p>' +
-        '<p class="txt" style="margin-bottom:0;">' + m8.texto + ' O ciclo indica ' + info.bloco.toLowerCase() + ' agora — nesse caso, parece um bom momento pra seguir o calendário.</p>' +
+        '<p class="txt" style="margin-bottom:0;">' + m8.texto + ' O ciclo indica ' + info.bloco.toLowerCase() + ' agora, nesse caso, parece um bom momento pra seguir o calendário.</p>' +
       '</div>';
     }
   }
@@ -18686,7 +18687,7 @@ function alternarCategoriaDesvioAberta(nomeAluna, categoria){
 function renderAvaliacaoPostural(a){
   if(!a.desviosPosturaisConfirmados) a.desviosPosturaisConfirmados = [];
 
-  let conteudoInterno = '<p class="page-sub" style="margin-top:-4px;">Escolhe a região, depois marca os desvios identificados — o sistema já relaciona a mobilidade e o corretivo certos, direto no treino do dia dela.</p>' +
+  let conteudoInterno = '<p class="page-sub" style="margin-top:-4px;">Escolhe a região, depois marca os desvios identificados, o sistema já relaciona a mobilidade e o corretivo certos, direto no treino do dia dela.</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">';
 
   Object.keys(categoriasDesviosPosturais).forEach(function(categoria){
@@ -18910,7 +18911,7 @@ async function alterarSenhaAluna(nomeAluna){
     const i = alunasPersonal.indexOf(a);
     openAlunaDetail(i); // recarrega a ficha já mostrando a senha nova nos campos de "Copiar dados"/"Mandar por WhatsApp"
     // Conta o que aconteceu DE VERDADE — troca simples não precisa de aviso, os outros dois casos sim
-    if(dados.acao === 'conta_criada') alert('Ela não tinha conta de login de verdade na Authentication — criei agora.\n\nE-mail: ' + a.email + '\nSenha nova: ' + novaSenha);
+    if(dados.acao === 'conta_criada') alert('Ela não tinha conta de login de verdade na Authentication, criei agora.\n\nE-mail: ' + a.email + '\nSenha nova: ' + novaSenha);
     else if(dados.acao === 'email_corrigido') alert('A conta dela existia, mas com outro e-mail (' + dados.emailAnterior + '). Corrigi pro e-mail da ficha (' + a.email + ') e troquei a senha.\n\nSenha nova: ' + novaSenha);
   } catch(erro){
     if(area) area.innerHTML = '<div class="info-box"><p class="txt" style="color:#C9784A;">Erro de conexão: ' + erro.message + '</p></div>';
@@ -18954,7 +18955,7 @@ async function criarLoginParaAluna(nomeAluna){
           });
           const dadosTroca = await respostaTroca.json();
           if(!respostaTroca.ok || dadosTroca.error){
-            areaResultado.innerHTML = '<div class="info-box"><p class="txt" style="color:#E2A33D;">Já existe um cadastro com esse e-mail, mas não consegui confirmar a conta de login de verdade: ' + (dadosTroca.error || 'erro desconhecido') + '. Provavelmente a conta foi removida da Authentication em algum momento — precisa investigar direto no Supabase.</p></div>';
+            areaResultado.innerHTML = '<div class="info-box"><p class="txt" style="color:#E2A33D;">Já existe um cadastro com esse e-mail, mas não consegui confirmar a conta de login de verdade: ' + (dadosTroca.error || 'erro desconhecido') + '. Provavelmente a conta foi removida da Authentication em algum momento, precisa investigar direto no Supabase.</p></div>';
             return;
           }
           a.senhaGerada = senha;
@@ -21362,7 +21363,7 @@ function mostrarFormularioCurso(idCurso){
     pickerAlunas.innerHTML = alunasPersonal.slice(0, 100).map(function(a){
       const marcado = alunasLiberadas.indexOf(a.nome) !== -1;
       return '<label style="display:flex;align-items:center;gap:8px;font-size:12px;"><input type="checkbox" class="curso-aluna-check" value="' + a.nome.replace(/"/g,'&quot;') + '" ' + (marcado ? 'checked' : '') + '> ' + a.nome + '</label>';
-    }).join('') + (alunasPersonal.length > 100 ? '<p class="txt" style="font-size:11px;color:var(--text-faint);">Mostrando as 100 primeiras — usa a busca de alunas fora daqui pra liberar outras.</p>' : '');
+    }).join('') + (alunasPersonal.length > 100 ? '<p class="txt" style="font-size:11px;color:var(--text-faint);">Mostrando as 100 primeiras, usa a busca de alunas fora daqui pra liberar outras.</p>' : '');
   }
 }
 
@@ -26043,7 +26044,7 @@ function abrirDetalheSinalizacao(nomeAluna){
       '<p class="section-label" style="margin-top:14px;">Possível causa</p><div class="info-box"><p class="txt">' + sinal.analise.causa + '</p></div>' +
       '<p class="section-label" style="margin-top:14px;">Possível abordagem</p><div class="info-box"><p class="txt">' + sinal.analise.solucao + '</p></div>';
   } else if(!sinal.transcricao || sinal.transcricao.length === 0){
-    htmlAnalise = '<div class="info-box" style="margin-top:14px;"><p class="txt" style="color:var(--text-faint);">Essa sinalização é de antes da gente guardar a conversa — não tem transcrição disponível pra gerar a análise.</p></div>';
+    htmlAnalise = '<div class="info-box" style="margin-top:14px;"><p class="txt" style="color:var(--text-faint);">Essa sinalização é de antes da gente guardar a conversa, não tem transcrição disponível pra gerar a análise.</p></div>';
   } else {
     htmlAnalise = '<button class="btn-gold" id="btn-gerar-analise-risco" style="margin-top:14px;" onclick="gerarAnaliseRiscoEmocional(\'' + nomeAluna.replace(/'/g,"\\'") + '\')"><i class="ti ti-sparkles" style="font-size:13px;vertical-align:-2px;margin-right:6px;"></i>Gerar análise com IA</button>';
   }
@@ -27551,15 +27552,15 @@ function avaliarSinaisDeFadiga(a){
 // diferente de fadiga (que é sobre estar treinando mas cansada). Aqui ela simplesmente não está indo.
 // ===== CENTRAL DE AVISOS =====
 const templatesAvisos = {
-  riscoAbandono: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Notei que você deu uma pausa nos treinos essas últimas semanas. Reduzi um pouco o volume pra facilitar a volta — bora retomar juntas? 💛'; },
+  riscoAbandono: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Notei que você deu uma pausa nos treinos essas últimas semanas. Reduzi um pouco o volume pra facilitar a volta, bora retomar juntas?'; },
   avaliacaoAtrasada: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Já faz um tempo desde sua última avaliação física. Vamos agendar uma nova pra acompanhar sua evolução direitinho?'; },
   planoVencendo: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Seu plano está perto de vencer. Vamos conversar sobre a renovação?'; },
-  planoVencido: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Seu plano venceu. Sentimos sua falta — vamos renovar?'; },
-  treinoProgredido: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Seu treino acabou de ser atualizado no app, com evolução de carga/variedade. Já pode conferir! 💪'; },
-  metaComunidade: function(pontos){ return '🎉 A comunidade bateu a meta de ' + pontos.toLocaleString('pt-BR') + ' pontos! Obrigada por fazer parte disso — em breve mais novidades.'; },
-  aniversario: function(a){ return '🎂 Feliz aniversário, ' + a.nome.split(' ')[0] + '! Que seu novo ano seja repleto de saúde, força e conquistas. Muito feliz de fazer parte dessa jornada com você! 💛'; },
-  diaDaMulher: function(a){ return 'Feliz Dia da Mulher, ' + a.nome.split(' ')[0] + '! Que você continue se superando e se cuidando cada dia mais. Você merece todo o reconhecimento. 💐'; },
-  diaDasMaes: function(a){ return 'Feliz Dia das Mães, ' + a.nome.split(' ')[0] + '! Que esse dia seja tão especial quanto você é para quem te ama. 💐'; }
+  planoVencido: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Seu plano venceu. Sentimos sua falta, vamos renovar?'; },
+  treinoProgredido: function(a){ return 'Oi ' + a.nome.split(' ')[0] + '! Seu treino acabou de ser atualizado no app, com evolução de carga/variedade. Já pode conferir!'; },
+  metaComunidade: function(pontos){ return 'A comunidade bateu a meta de ' + pontos.toLocaleString('pt-BR') + ' pontos! Obrigada por fazer parte disso, em breve mais novidades.'; },
+  aniversario: function(a){ return 'Feliz aniversário, ' + a.nome.split(' ')[0] + '! Que seu novo ano seja repleto de saúde, força e conquistas. Muito feliz de fazer parte dessa jornada com você!'; },
+  diaDaMulher: function(a){ return 'Feliz Dia da Mulher, ' + a.nome.split(' ')[0] + '! Que você continue se superando e se cuidando cada dia mais. Você merece todo o reconhecimento.'; },
+  diaDasMaes: function(a){ return 'Feliz Dia das Mães, ' + a.nome.split(' ')[0] + '! Que esse dia seja tão especial quanto você é para quem te ama.'; }
 };
 
 // ===== DATAS ESPECIAIS (aniversário, Dia da Mulher, Dia das Mães) =====
@@ -28709,7 +28710,7 @@ function renderControleSuporte(){
   '</div>';
 
   if(pendencias.length === 0 && feitas.length === 0){
-    html += '<div class="info-box"><p class="txt" style="color:var(--text-faint);">Nenhuma pendência de suporte agora — tudo tranquilo por aqui.</p></div>';
+    html += '<div class="info-box"><p class="txt" style="color:var(--text-faint);">Nenhuma pendência de suporte agora, tudo tranquilo por aqui.</p></div>';
   }
 
   html += pendencias.map(function(p){
