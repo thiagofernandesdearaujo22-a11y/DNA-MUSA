@@ -1,4 +1,4 @@
-[dna_musa_207.html](https://github.com/user-attachments/files/36270762/dna_musa_207.html)
+[dna_musa_208.html](https://github.com/user-attachments/files/36271273/dna_musa_208.html)
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -135,6 +135,9 @@
   .s21-troca{display:flex;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:3px;margin:4px 0 12px;}
   .s21-troca span{flex:1;text-align:center;padding:9px 8px;font-size:12.5px;border-radius:9px;color:var(--text-dim);cursor:pointer;}
   .s21-troca span.on{background:rgba(169,221,180,0.14);color:#A9DDB4;font-weight:600;}
+  .vr-botoes{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;}
+  .vr-botoes .vr-b{font-size:11px;padding:4px 9px;cursor:pointer;}
+  .vr-sep{width:1px;height:16px;background:var(--border);margin:0 4px;}
   .aviso-plano-home{border:1px solid rgba(226,163,61,0.55);background:linear-gradient(150deg,rgba(226,163,61,0.12),var(--card) 70%);border-radius:18px;padding:14px 16px;margin-bottom:14px;}
   .aviso-plano-home .aph-lbl{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:#E2A33D;margin:0 0 4px;}
   .aviso-plano-home .aph-tit{font-family:'EB Garamond',serif;font-size:20px;color:var(--text);margin:0 0 4px;}
@@ -1299,7 +1302,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DQ-CONFERE-TREINO</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DR-VARIACOES-ARVORE</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2269,7 +2272,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DQ-CONFERE-TREINO';
+const VERSAO_APP = '2026-12-12-DR-VARIACOES-ARVORE';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -13653,6 +13656,7 @@ function montarDadosExtrasDaAluna(a){
     estagioFunilManual: a.estagioFunilManual || null,
     statusPlanoManual: a.statusPlanoManual || null,
     trilhaAssinatura: a.trilhaAssinatura || null,
+    posicaoArvoreManual: a.posicaoArvoreManual || null, // 12/12: nível e bloco da árvore escolhidos na varredura
     pontosRankingPublico: a.pontosRankingPublico != null ? a.pontosRankingPublico : null, // 12/12: antes não era salvo, por isso o ranking só mostrava ela mesma
     pontosRankingEm: a.pontosRankingEm || null, // 12/12: bloco da árvore da assinante (Protocolo Musa R$ 49,90) e desde quando
     patologiaConfirmada: a.patologiaConfirmada || null,
@@ -21056,6 +21060,8 @@ async function carregarCatalogoPersonal(forcar){
       } else if(row.tipo === 'modelo_seca21'){
         // estrutura salva quando ainda se chamava "Iniciante" vale como a do Intermediário (a de nome novo, se já existir, ganha)
         if(row.chave && row.dados && row.dados.dias){ const ch = chaveSeca21Normalizada(row.chave); if(ch === row.chave || !modelosSeca21[ch]) modelosSeca21[ch] = Object.assign({}, row.dados, { chave: ch, nivel: nivelSeca21PeloNivel(row.dados.nivel) }); }
+      } else if(row.tipo === 'variacao_arvore'){
+        if(row.chave && row.dados){ if(row.dados.removida) delete VARIACOES_ARVORE[row.chave]; else VARIACOES_ARVORE[row.chave] = row.dados; }
       } else if(row.tipo === 'relatorio_tendencias'){
         const jaExisteRelatorio = relatoriosTendencias.find(function(r){ return r.data === row.dados.data; });
         if(!jaExisteRelatorio) relatoriosTendencias.push(row.dados);
@@ -24337,7 +24343,7 @@ function mudancasEntreBlocos(anterior, atual){
 let trilhaAbertaNoPainel = 'INI-3-EMA';
 function renderTrilhasAssinatura(){
   const area = document.getElementById('trilhas-area');
-  if(area) area.innerHTML = htmlSimuladorDaArvore() + htmlTrilhasAssinatura(trilhaAbertaNoPainel);
+  if(area) area.innerHTML = htmlSimuladorDaArvore() + htmlTrilhasAssinatura(trilhaAbertaNoPainel) + htmlVariacoesDaArvore();
 }
 
 // ----- 09/12: camada de multiarticulares (sobrepeso no ramo da pirâmide) -----
@@ -24486,7 +24492,8 @@ function normalizarTextoFrequencia(t){
 function frequenciaDaAluna(a){ const m = String((a && a.freq) || '').match(/\d+/); const n = m ? parseInt(m[0], 10) : NaN; return n >= 1 && n <= 7 ? n : null; }
 function encaixeNaArvore(a){
   const nv = nivelDaAluna(a), r = ramoDaArvoreDaAluna(a), avisos = [];
-  const sigla = SIGLA_NIVEL_ARVORE[nv.nivel] || null;
+  const pm = a.posicaoArvoreManual || null; // 12/12: nível e bloco escolhidos por ti na varredura
+  const sigla = (pm && pm.nivel) || SIGLA_NIVEL_ARVORE[nv.nivel] || null;
   if(!sigla) avisos.push('nível a confirmar');
   const nivelT = NIVEIS_TRILHA.find(function(x){ return x.sigla === (sigla || 'INI'); });
   let dias = frequenciaDaAluna(a);
@@ -24495,12 +24502,16 @@ function encaixeNaArvore(a){
   if(nivelT.freqs.indexOf(dias) === -1){ avisos.push('avançada começa em 3x'); dias = nivelT.freqs[0]; }
   if(r.imc == null) avisos.push('sem peso ou altura (ramo só pela pirâmide)');
   const codigo = codigoTrilha(sigla || 'INI', dias, r.ramo);
-  return { nivel: nv.nivel, origemNivel: nv.origem, dias: dias, ramo: r, codigo: codigo, bloco: codigo + '-B1', existe: !!TRILHAS_ASSINATURA[codigo], avisos: avisos };
+  const t = TRILHAS_ASSINATURA[codigo];
+  const nBloco = pm && pm.bloco ? Math.min(pm.bloco, t ? t.blocos.length : 3) : 1;
+  const nomeNivel = Object.keys(SIGLA_NIVEL_ARVORE).find(function(k){ return SIGLA_NIVEL_ARVORE[k] === sigla; }) || nv.nivel;
+  return { nivel: nomeNivel, origemNivel: pm && pm.nivel ? 'voce' : nv.origem, dias: dias, ramo: r, codigo: codigo, bloco: codigo + '-B' + nBloco, existe: !!t, avisos: avisos, manual: !!pm };
 }
 let filtroVarredura = 'todas';
+const varreduraMexidas = {}; // quem tu mexeu nesta revisão continua na lista, mesmo se marcou Vencida
 function alunasDaVarredura(){
   const agora = Date.now();
-  return alunasPersonal.filter(function(a){ return a && !a.alunaDeTeste && (entraNoControleDeTreinos(a, agora) || (planoDaAluna(a).plano === 'assinatura' && statusDoPlano(a) === 'ativas')); })
+  return alunasPersonal.filter(function(a){ return a && !a.alunaDeTeste && (varreduraMexidas[a.nome] || entraNoControleDeTreinos(a, agora) || (planoDaAluna(a).plano === 'assinatura' && statusDoPlano(a) === 'ativas')); })
     .sort(function(x, y){ return String(x.nome).localeCompare(String(y.nome), 'pt-BR'); });
 }
 function marcarVarredura(nome, resposta){
@@ -24511,6 +24522,41 @@ function marcarVarredura(nome, resposta){
   salvarPerfilAlunaNoSupabase(nome);
   renderVarreduraArvore();
   return true;
+}
+// 12/12: botões da varredura. Mudam a CLASSIFICAÇÃO dela (nível, bloco, situação, produto). O treino não muda: nem
+// exercício, nem série, nem método. Pra virar opção na árvore, é o "Salvar na árvore".
+function mudarNaVarredura(nome, campo, valor){
+  const a = alunasPersonal.find(function(x){ return x.nome === nome; });
+  if(!a) return false;
+  varreduraMexidas[nome] = true;
+  if(campo === 'nivel'){
+    const nomeNivel = Object.keys(SIGLA_NIVEL_ARVORE).find(function(k){ return SIGLA_NIVEL_ARVORE[k] === valor; });
+    if(!nomeNivel) return false;
+    a.nivel = nomeNivel; a.nivelDefinidoPor = 'personal'; // a ficha passa a dizer esse nível; o treino atual fica como está
+    a.posicaoArvoreManual = Object.assign({}, a.posicaoArvoreManual || {}, { nivel: valor });
+  } else if(campo === 'bloco'){
+    a.posicaoArvoreManual = Object.assign({}, a.posicaoArvoreManual || {}, { bloco: parseInt(valor, 10) || 1 });
+  } else if(campo === 'situacao'){
+    a.statusPlanoManual = valor === 'vencidas' ? 'vencidas' : 'ativas';
+  } else if(campo === 'produto'){
+    a.plano = valor === 'assinatura' ? 'assinatura' : 'consultoria';
+  } else return false;
+  salvarPerfilAlunaNoSupabase(nome);
+  renderVarreduraArvore();
+  return true;
+}
+function htmlBotoesDaVarredura(a){
+  const e = encaixeNaArvore(a), nomeJs = JSON.stringify(a.nome).replace(/"/g, '&quot;');
+  const cb = SIGLA_NIVEL_ARVORE[e.nivel], bl = (partesDoCodigoTrilha(e.bloco) || {}).bloco || 1;
+  const sit = statusDoPlano(a), prod = planoDaAluna(a).plano === 'assinatura' ? 'assinatura' : 'consultoria';
+  const chip = function(on, rotulo, acao){ return '<span class="chip vr-b' + (on ? ' active' : '') + '" onclick="' + acao + '">' + rotulo + '</span>'; };
+  const sep = '<span class="vr-sep"></span>';
+  return '<div class="vr-botoes">' +
+    [['INI', 'Iniciante'], ['INT', 'Intermediária'], ['AVA', 'Avançada']].map(function(n){ return chip(cb === n[0], n[1], 'mudarNaVarredura(' + nomeJs + ',\'nivel\',\'' + n[0] + '\')'); }).join('') + sep +
+    [1, 2, 3].map(function(b){ return chip(bl === b, 'B' + b, 'mudarNaVarredura(' + nomeJs + ',\'bloco\',' + b + ')'); }).join('') + sep +
+    chip(sit === 'ativas' || sit === 'porvencer', 'Ativa', 'mudarNaVarredura(' + nomeJs + ',\'situacao\',\'ativas\')') + chip(sit === 'vencidas', 'Vencida', 'mudarNaVarredura(' + nomeJs + ',\'situacao\',\'vencidas\')') + sep +
+    chip(prod === 'consultoria', 'Consultoria', 'mudarNaVarredura(' + nomeJs + ',\'produto\',\'consultoria\')') + chip(prod === 'assinatura', 'Assinante', 'mudarNaVarredura(' + nomeJs + ',\'produto\',\'assinatura\')') +
+    '</div>';
 }
 function trocarFiltroVarredura(f){ filtroVarredura = f; renderVarreduraArvore(); }
 function renderVarreduraArvore(){ const area = document.getElementById('varredura-area'); if(area) area.innerHTML = htmlVarreduraArvore(); }
@@ -24535,6 +24581,31 @@ function copiarVarredura(){
 // Quem faz é o painel do Personal (Thiago ou Bianca) ao abrir e a cada 2 minutos, como já acontece com o SECA 21.
 const DIAS_POR_BLOCO_ASSINATURA = DURACAO_BLOCO_TRILHA.minimoDias; // 60
 const METODO_DA_TRILHA_NO_TREINO = { 'Drop set': 'Dropset', 'Rest pause': 'Restpause' };
+function treinoDaVariacao(v){
+  const dias = NOMES_DIAS_PROGRESSAO.map(function(n, i){
+    const d = v.dias[i];
+    if(!d) return { n: n, foco: 'Descanso', descanso: true, ex: [] };
+    return { n: n, foco: 'Treino ' + d.foco, ex: d.ex.slice(), metodos: JSON.parse(JSON.stringify(d.metodos || {})) };
+  });
+  const c = partesDoCodigoTrilha(v.posicao), t = c && TRILHAS_ASSINATURA[c.trilha], b = t && t.blocos[c.bloco - 1];
+  return { fase: 'Protocolo Musa · ' + (b ? b.nome : 'Bloco ' + (c ? c.bloco : '')), volume: 'Trilha ' + v.posicao + ' · variação', dias: dias, orientacoes: b ? (b.progressao || []).slice() : [] };
+}
+// Treinando bem = treinou nos últimos 10 dias e sem desconforto relatado recente
+function assinanteTreinandoBem(a, agora){
+  const s = (typeof sinaisProgressoPainel !== 'undefined' && sinaisProgressoPainel[a.nome]) || null;
+  if(!s || !s.ultimoTreinoEm) return false;
+  return (agora - Date.parse(s.ultimoTreinoEm)) <= 10 * 864e5 && !s.feedbackRuim;
+}
+// Na troca de bloco: base ou uma das variações daquele ponto, revezando (a menos usada entre as assinantes)
+function escolherVariacaoPraAssinante(a, codigoBloco, agora){
+  const vs = variacoesNaPosicao(codigoBloco);
+  if(!vs.length || !assinanteTreinandoBem(a, agora)) return null;
+  const uso = { base: 0 };
+  vs.forEach(function(v){ uso[v.id] = 0; });
+  alunasPersonal.forEach(function(x){ const t = x !== a && x.trilhaAssinatura; if(t && t.bloco === codigoBloco) uso[t.variacao || 'base'] = (uso[t.variacao || 'base'] || 0) + 1; });
+  const ordem = vs.map(function(v){ return v.id; }).concat(['base']).sort(function(x, y){ return uso[x] - uso[y]; }); // empate: vai pra variação (pra elas serem usadas)
+  return ordem[0] === 'base' ? null : VARIACOES_ARVORE[ordem[0]];
+}
 function treinoDoBlocoDaTrilha(codigoBloco, comMultiarticulares){
   const c = partesDoCodigoTrilha(codigoBloco);
   const t = c && TRILHAS_ASSINATURA[c.trilha];
@@ -24601,12 +24672,13 @@ async function entregarTreinosDaArvore(agora){
       } catch(e){ continue; }
       const st = situacaoDaTrilhaDaAluna(a, agora);
       if(st.acao !== 'atribuir' && st.acao !== 'avancar') continue;
-      const treino = treinoDoBlocoDaTrilha(st.bloco, st.multi);
+      const variacao = st.acao === 'avancar' ? escolherVariacaoPraAssinante(a, st.bloco, agora || Date.now()) : null;
+      const treino = variacao ? treinoDaVariacao(variacao) : treinoDoBlocoDaTrilha(st.bloco, st.multi);
       if(!treino) continue;
       const agoraIso = new Date(agora || Date.now()).toISOString();
       const hist = ((a.trilhaAssinatura && a.trilhaAssinatura.historico) || []).slice();
-      hist.push({ bloco: st.bloco, desde: agoraIso, motivo: st.motivo });
-      a.trilhaAssinatura = { bloco: st.bloco, desde: agoraIso, historico: hist.slice(-24) };
+      hist.push({ bloco: st.bloco, desde: agoraIso, motivo: st.motivo, variacao: variacao ? variacao.id : null });
+      a.trilhaAssinatura = { bloco: st.bloco, desde: agoraIso, variacao: variacao ? variacao.id : null, historico: hist.slice(-24) };
       a.treinoAtual = treino;
       salvarPerfilAlunaNoSupabase(a.nome);
       const saida = await sincronizarTreinoComSupabase(a, { novaVersao: true });
@@ -24651,9 +24723,76 @@ function htmlVarreduraArvore(){
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' + RESPOSTAS_VARREDURA.map(function(r){
         const on = v && v.resposta === r[0];
         return '<span class="chip' + (on ? ' active' : '') + '" style="' + (on ? '' : 'color:' + r[2] + ';') + '" onclick="marcarVarredura(' + nomeJs + ', \'' + (on ? '' : r[0]) + '\')">' + r[1] + '</span>';
-      }).join('') + '<span class="chip" onclick="abrirFichaDaVarredura(' + nomeJs + ')">Abrir ficha</span></div></div>';
+      }).join('') + '<span class="chip" onclick="abrirFichaDaVarredura(' + nomeJs + ')">Abrir ficha</span>' + htmlBotaoSalvarNaArvore(a) + '</div>' + htmlBotoesDaVarredura(a) + '</div>';
   }).join('');
   return h;
+}
+// ===== 12/12: VARIAÇÕES DA ÁRVORE =====
+// O treino de uma aluna da consultoria vira uma opção a mais num ponto da árvore (nível × dias × objetivo × bloco),
+// EXATAMENTE como está (exercícios, séries, repetições e métodos), sem cargas e sem o nome dela no treino.
+// Fica no servidor (catálogo do Personal). As assinantes podem cair nela na troca de bloco, se estiverem treinando bem.
+const VARIACOES_ARVORE = {}; // id -> { id, posicao, dias:[{foco, ex, metodos}], criadaEm, origem, por }
+function diasDeTreinoParaVariacao(a){
+  return ((a && a.treinoAtual && a.treinoAtual.dias) || []).filter(function(d){ return d && !d.descanso && (d.ex || []).length; })
+    .map(function(d){ return { foco: String(d.foco || '').replace(/^Treino\s+/, ''), ex: (d.ex || []).slice(), metodos: JSON.parse(JSON.stringify(d.metodos || {})) }; });
+}
+function assinaturaDosDias(dias){ return JSON.stringify((dias || []).map(function(d){ return [d.ex, d.metodos]; })); }
+// Onde o treino dela entra: nível e bloco da classificação; os dias são os do TREINO (não os da ficha)
+function posicaoDaVariacao(a){
+  const e = encaixeNaArvore(a), dias = diasDeTreinoParaVariacao(a);
+  if(!dias.length) return { erro: 'ela não tem treino' };
+  const c = partesDoCodigoTrilha(e.bloco);
+  const nivelT = NIVEIS_TRILHA.find(function(n){ return n.sigla === c.nivel; });
+  if(!nivelT || nivelT.freqs.indexOf(dias.length) === -1) return { erro: 'o treino tem ' + dias.length + (dias.length === 1 ? ' dia' : ' dias') + ', e ' + (nivelT ? nivelT.nome.toLowerCase() : 'esse nível') + ' na árvore vai de ' + (nivelT ? nivelT.freqs[0] + ' a ' + nivelT.freqs[nivelT.freqs.length - 1] : '?') + 'x' };
+  const posicao = codigoTrilha(c.nivel, dias.length, c.obj) + '-B' + c.bloco;
+  const ja = Object.keys(VARIACOES_ARVORE).map(function(k){ return VARIACOES_ARVORE[k]; }).find(function(v){ return v.posicao === posicao && assinaturaDosDias(v.dias) === assinaturaDosDias(dias); });
+  return { posicao: posicao, dias: dias, jaSalva: ja || null, diasDiferentesDaFicha: dias.length !== e.dias };
+}
+function variacoesNaPosicao(posicao){ return Object.keys(VARIACOES_ARVORE).map(function(k){ return VARIACOES_ARVORE[k]; }).filter(function(v){ return v.posicao === posicao; }); }
+function totalDeTreinosNaArvore(){
+  const base = Object.keys(TRILHAS_ASSINATURA).reduce(function(n, k){ return n + TRILHAS_ASSINATURA[k].blocos.length; }, 0);
+  return { base: base, variacoes: Object.keys(VARIACOES_ARVORE).length, total: base + Object.keys(VARIACOES_ARVORE).length };
+}
+function htmlBotaoSalvarNaArvore(a){
+  const p = posicaoDaVariacao(a), nomeJs = JSON.stringify(a.nome).replace(/"/g, '&quot;');
+  if(p.erro) return '<span class="chip" style="opacity:.55;cursor:default;" title="' + escaparHtmlFicha(p.erro) + '">Salvar na árvore</span>';
+  if(p.jaSalva) return '<span class="chip active" style="cursor:default;">Salvo em ' + p.posicao + '</span>';
+  return '<span class="chip" style="border-color:var(--gold);color:var(--gold-soft);" onclick="salvarTreinoNaArvore(' + nomeJs + ')">Salvar na árvore (' + p.posicao + ')</span>';
+}
+async function salvarTreinoNaArvore(nome){
+  const a = alunasPersonal.find(function(x){ return x.nome === nome; });
+  if(!a) return null;
+  const p = posicaoDaVariacao(a);
+  if(p.erro){ mostrarConfirmacaoSalvamento(false, 'Não salvei: ' + p.erro + '.'); return null; }
+  if(p.jaSalva){ mostrarConfirmacaoSalvamento(true, 'Esse treino já está na árvore em ' + p.posicao + '.'); return p.jaSalva; }
+  const id = 'V' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  const v = { id: id, posicao: p.posicao, dias: p.dias, criadaEm: new Date().toISOString(), origem: a.nome, por: (typeof NOME_PERSONAL_LOGADO !== 'undefined' && NOME_PERSONAL_LOGADO) || '' };
+  VARIACOES_ARVORE[id] = v;
+  varreduraMexidas[nome] = true;
+  await salvarCatalogoPersonal('variacao_arvore', id, v);
+  const t = totalDeTreinosNaArvore();
+  mostrarConfirmacaoSalvamento(true, 'Treino salvo na árvore em ' + p.posicao + '. Agora são ' + t.total + ' treinos (' + t.variacoes + (t.variacoes === 1 ? ' variação' : ' variações') + ').');
+  try { renderVarreduraArvore(); } catch(e){}
+  return v;
+}
+async function removerVariacaoDaArvore(id){
+  const v = VARIACOES_ARVORE[id];
+  if(!v || !confirm('Tirar essa variação da árvore (' + v.posicao + ')? As assinantes que já estão nela continuam com o treino.')) return false;
+  delete VARIACOES_ARVORE[id];
+  await salvarCatalogoPersonal('variacao_arvore', id, Object.assign({}, v, { removida: true, removidaEm: new Date().toISOString() }));
+  try { renderTrilhasAssinatura(); } catch(e){}
+  return true;
+}
+function htmlVariacoesDaArvore(){
+  const lista = Object.keys(VARIACOES_ARVORE).map(function(k){ return VARIACOES_ARVORE[k]; }).sort(function(x, y){ return x.posicao.localeCompare(y.posicao); });
+  const t = totalDeTreinosNaArvore();
+  let h = '<p class="section-label" style="margin-top:18px;">Variações salvas da consultoria · ' + t.total + ' treinos na árvore (' + t.base + ' base + ' + t.variacoes + ')</p>';
+  if(!lista.length) return h + '<div class="info-box"><p class="txt" style="margin:0;">Nenhuma ainda. Na Varredura da árvore, toca em "Salvar na árvore" no treino de uma aluna.</p></div>';
+  return h + lista.map(function(v){
+    return '<details class="info-box" style="margin-bottom:8px;"><summary style="cursor:pointer;font-size:13px;"><b>' + v.posicao + '</b> · ' + v.dias.length + ' dias · salva em ' + dataBR(String(v.criadaEm).slice(0, 10)) + (v.origem ? ' · do treino de ' + escaparHtmlFicha(v.origem) : '') + '</summary>' +
+      v.dias.map(function(d){ return '<p class="txt" style="font-size:12px;margin:8px 0 2px;"><b>' + escaparHtmlFicha(d.foco) + '</b></p>' + d.ex.map(function(l, i){ const m = d.metodos && d.metodos[i]; return '<p class="txt" style="font-size:12px;margin:0;">' + escaparHtmlFicha(String(l).replace(/\|\|\|/g, ' + ')) + (m ? ' · ' + escaparHtmlFicha(typeof m === 'string' ? m : m.tipo) : '') + '</p>'; }).join(''); }).join('') +
+      '<button class="pg-b" style="margin-top:8px;" onclick="removerVariacaoDaArvore(\'' + v.id + '\')">Tirar da árvore</button></details>';
+  }).join('');
 }
 function abrirFichaDaVarredura(nome){ const i = alunasPersonal.findIndex(function(x){ return x.nome === nome; }); if(i !== -1){ openAlunaDetail(i); abrirAbaDaFicha('plano'); } }
 
