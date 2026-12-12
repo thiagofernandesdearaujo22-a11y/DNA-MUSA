@@ -1,4 +1,4 @@
-[Uploading dna_musa_203.html…]()
+[Uploading dna_musa_204.html…]()
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -135,6 +135,10 @@
   .s21-troca{display:flex;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:3px;margin:4px 0 12px;}
   .s21-troca span{flex:1;text-align:center;padding:9px 8px;font-size:12.5px;border-radius:9px;color:var(--text-dim);cursor:pointer;}
   .s21-troca span.on{background:rgba(169,221,180,0.14);color:#A9DDB4;font-weight:600;}
+  .aviso-plano-home{border:1px solid rgba(226,163,61,0.55);background:linear-gradient(150deg,rgba(226,163,61,0.12),var(--card) 70%);border-radius:18px;padding:14px 16px;margin-bottom:14px;}
+  .aviso-plano-home .aph-lbl{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:#E2A33D;margin:0 0 4px;}
+  .aviso-plano-home .aph-tit{font-family:'EB Garamond',serif;font-size:20px;color:var(--text);margin:0 0 4px;}
+  .aviso-plano-home .aph-txt{font-size:12.5px;color:var(--text-dim);margin:0 0 6px;line-height:1.45;}
   .home-semana{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px 16px;margin-bottom:14px;cursor:pointer;}
   .home-semana-topo{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--text-dim);}
   .home-semana-topo b{color:var(--text);font-weight:600;}
@@ -1060,6 +1064,10 @@
   .ex-txt{display:flex;flex-direction:column;gap:3px;min-width:0;}
   .ex-txt > span{font-size:13.5px;color:var(--text);}
   .ex-prescricao{font-size:11.5px;color:var(--text-faint);}
+  .ex-opcoes{width:58px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;border-left:1px solid var(--border);background:rgba(221,182,115,0.05);}
+  .ex-opcoes-ic{width:30px;height:30px;border-radius:50%;background:rgba(221,182,115,0.16);color:var(--gold-soft);display:flex;align-items:center;justify-content:center;font-size:16px;}
+  .ex-opcoes-txt{font-size:9.5px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:var(--gold-soft);}
+  .ex-opcoes:active .ex-opcoes-ic{background:rgba(221,182,115,0.3);}
   .ex-play{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--gold);display:flex;align-items:center;justify-content:center;color:var(--gold-soft);font-size:13px;flex-shrink:0;margin-left:10px;cursor:pointer;}
   .tag.tag-metodo{background:linear-gradient(180deg,#F0CF8E,#C99A52);color:#1E1608;cursor:pointer;}
   .dica-lista-treino{text-align:center;font-size:11.5px;color:var(--text-faint);margin:10px 0 0;}
@@ -1173,6 +1181,9 @@
   .sheet-nota{flex:1;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--card-2);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text-dim);cursor:pointer;}
   .sheet-nota.on{background:linear-gradient(180deg,#F0CF8E,#C99A52);color:#1E1608;border-color:transparent;}
   .sheet-botoes{display:flex;gap:10px;}
+  .aviso-video-lista{margin:0 0 12px;padding:10px 14px 10px 30px;border:1px solid var(--border);border-radius:14px;background:rgba(221,182,115,0.05);}
+  .aviso-video-lista li{font-size:13.5px;color:var(--text);margin:3px 0;}
+  .aviso-video-lista li::marker{color:var(--gold-soft);}
   .sheet-botoes button{margin:0;flex:1;}
   .sheet-botoes .btn-gold{flex:1.5;}
   /* ===== Controle de grupos do WhatsApp (Personal) ===== */
@@ -1288,7 +1299,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-09-DJ-VARREDURA-ARVORE</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DM-LINKS-FIXOS</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -1776,8 +1787,8 @@
       <div id="personal-assinatura" style="display:none;">
         <div class="local-back" onclick="showPersonalView('dashboard')"><i class="ti ti-arrow-left"></i><span>Painel</span></div>
         <p class="cg-eye">Protocolo Musa</p>
-        <h1 class="page-title" style="margin-top:0;">Assinantes</h1>
-        <p class="page-sub">Treino programado, sem suporte individual. O treino libera com o pagamento confirmado pelo Mercado Pago (com 3 dias de tolerância se o cartão falhar).</p>
+        <h1 class="page-title" style="margin-top:0;">Planos pagos</h1>
+        <p class="page-sub">Assinatura (R$ 49,90), Mensal (R$ 149) e Anual (12x R$ 99). Pagou, usa 30 dias; não pagou, o treino tranca. O link de pagamento de cada aluna sai da ficha dela, em Plano e dados.</p>
         <div id="assinantes-area"></div>
       </div>
       <div id="personal-varredura-arvore" style="display:none;">
@@ -2258,7 +2269,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-09-DJ-VARREDURA-ARVORE';
+const VERSAO_APP = '2026-12-12-DM-LINKS-FIXOS';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -3235,6 +3246,7 @@ function renderInicioDaAluna(agora){
     elData.textContent = t.charAt(0).toUpperCase() + t.slice(1);
   }
 
+  try { renderAvisoDoPlanoNaHome(agora); } catch(e){}
   const prog = getProgressoAluna(nome);
   const r = montarResumoDaSemanaDaAluna(prog, dias, agora);
 
@@ -5768,14 +5780,30 @@ function htmlEtiquetaVencimento(a){
 }
 // 07/12: assinatura Protocolo Musa (Mercado Pago). Libera até o "pago até" + 3 dias de tolerância; sem pagamento, vencida.
 const DIAS_TOLERANCIA_ASSINATURA = 3;
+// Tolerância: pagamento avulso (Pix ou cartão à vista) não tem, venceu tranca; Anual tem 1 dia (a cobrança do cartão
+// pode levar algumas horas pra confirmar); as assinaturas antigas de 07/12 mantêm os 3 dias.
+function diasDeToleranciaDoPlano(a){
+  const s = (a && a.assinatura) || {};
+  if(s.tipo === 'avulso') return 0;
+  if(a && a.plano === 'anual') return 1;
+  return DIAS_TOLERANCIA_ASSINATURA;
+}
 function assinaturaEstaValendo(a, agora){
   const s = a && a.assinatura;
   if(!s || !s.pagoAte) return false;
   const ate = new Date(s.pagoAte).getTime();
-  return !isNaN(ate) && (agora || Date.now()) <= ate + DIAS_TOLERANCIA_ASSINATURA * 864e5;
+  return !isNaN(ate) && (agora || Date.now()) <= ate + diasDeToleranciaDoPlano(a) * 864e5;
+}
+// Dias até o "pago até" (arredonda pra cima; 0 = vence hoje; negativo = já passou). Sem pagamento: null
+function diasAtePagoAte(a, agora){
+  const s = a && a.assinatura;
+  if(!s || !s.pagoAte) return null;
+  const ate = new Date(s.pagoAte).getTime();
+  if(isNaN(ate)) return null;
+  return Math.ceil((ate - (agora || Date.now())) / 864e5);
 }
 function statusDoPlano(a){
-  if(a && a.plano === 'assinatura') return assinaturaEstaValendo(a) ? 'ativas' : 'vencidas';
+  if(a && ehPlanoPago(a.plano)) return assinaturaEstaValendo(a) ? 'ativas' : 'vencidas';
   const sd = situacaoDoSoDesafio(a);
   if(sd === 'acabou') return 'vencidas'; // desafio acabou (com a tolerância): vale mais que o "Ativa" marcado
   if(sd === 'no_desafio') return 'ativas'; // durante o desafio ela tem acesso (mesmo com um plano antigo vencido)
@@ -5947,7 +5975,15 @@ function estaNoSecaEmpina(a){ return idDoDesafio(a) === 'seca-empina'; }
 function estaNoSeca21(a){ return idDoDesafio(a) === 'seca21'; }
 function nomeDoDesafioDaAluna(a){ const id = idDoDesafio(a); return id ? DESAFIOS_DO_APP[id].nome : ''; }
 
-const NOMES_PLANO = { 'consultoria': 'Consultoria', 'so-desafio': 'Só desafio', 'consultoria-desafio': 'Consultoria + desafio', 'assinatura': 'Assinatura' };
+const NOMES_PLANO = { 'consultoria': 'Consultoria', 'so-desafio': 'Só desafio', 'consultoria-desafio': 'Consultoria + desafio', 'assinatura': 'Assinatura', 'mensal': 'Mensal', 'anual': 'Anual' };
+// 12/12: planos pagos pelo Mercado Pago. Regra única: pagou, usa 30 dias; não pagou, o treino tranca.
+// Assinatura e Mensal: Pix ou cartão à vista, sem cobrança automática. Anual: 12 mensalidades automáticas no cartão.
+const PLANOS_PAGOS = {
+  assinatura: { nome: 'Assinatura', preco: '49,90', suporte: false, recorrente: false, texto: 'treino montado pela tua anamnese, sem suporte individual' },
+  mensal: { nome: 'Mensal', preco: '149,00', suporte: true, recorrente: false, texto: 'treino individual e o suporte da consultoria' },
+  anual: { nome: 'Anual', preco: '99,00', suporte: true, recorrente: true, texto: 'treino individual e o suporte da consultoria, 12 mensalidades no cartão' }
+};
+function ehPlanoPago(plano){ return !!PLANOS_PAGOS[plano]; }
 // Plano escolhido por você, ou a sugestão do app enquanto você não escolhe:
 // no desafio sem plano de consultoria e sem treino da consultoria = "Só desafio"
 function planoDaAluna(a){
@@ -18068,7 +18104,7 @@ function confirmarRenovacaoDoPlano(nome){
 function htmlPlanoEDados(a){
   const linha = function(r, v){ return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--border);"><span style="color:var(--text-faint);">' + r + '</span><span style="text-align:right;">' + v + '</span></div>'; };
   const hist = (a.renovacoes || []).slice().reverse();
-  let h = '<p class="section-label" style="margin-top:4px;">Histórico de planos</p><div class="info-box">' +
+  let h = htmlCobrancaDaFicha(a) + '<p class="section-label" style="margin-top:16px;">Histórico de planos</p><div class="info-box">' +
     (hist.length ? hist.map(function(x){ return linha(dataBR(x.fechadoEm || x.inicio) + ' · ' + escaparHtmlFicha(x.tipo || 'plano'), escaparHtmlFicha(nomeDaDuracao(x.dias)) + ' · ' + dataBR(x.inicio) + ' a ' + dataBR(isoMaisDias(x.inicio, x.dias || 0)) +
       (veValoresDoPlano() && x.valor != null ? ' · ' + formatarReaisPainel(x.valor) + (x.pagamento === 'pendente' ? ' (pendente)' : '') : '')); }).join('')
       : '<p class="txt" style="margin:0;">Nenhuma renovação registrada ainda. As próximas aparecem aqui.</p>') + '</div>';
@@ -19513,7 +19549,7 @@ function areasDoMenuPersonal(){
     { id: 'treinos', nome: 'Treinos', icone: 'controle', itens: [['controle', 'Controle de treinos', 'side-badge-controle'], ['desafios', 'Desafios', 'side-badge-desafios'], ['ferramentas-treino', 'Ferramentas e auditorias']] },
     { id: 'conversas', nome: 'Conversas', icone: 'conversa', itens: [['feedback-alunas', 'Feedback das alunas', 'side-badge-fb-alunas'], ['feedback-treinos', 'Feedback dos treinos', 'side-badge-fb-treinos'],
       ['grupos', 'Grupos e suporte'], ['conversas', 'Conversas'], ['comunicacao', 'Comunicação'], ['envios', 'Envios em massa'], ['sinalizacoes', 'Sinalizações']].concat(ehSuporte ? [] : [['dashboard-suporte', 'Painel da Bianca']]) },
-    { id: 'assinatura', nome: 'Assinatura', icone: 'dinheiro', itens: [['assinatura', 'Assinantes'], ['trilhas-assinatura', 'Trilhas de treino'], ['varredura-arvore', 'Varredura da árvore']] },
+    { id: 'assinatura', nome: 'Assinatura', icone: 'dinheiro', itens: [['assinatura', 'Planos pagos'], ['trilhas-assinatura', 'Trilhas de treino'], ['varredura-arvore', 'Varredura da árvore']] },
     { id: 'negocio', nome: 'Negócio', icone: 'dinheiro', soThiago: true, itens: [['faturamento', 'Faturamento e preços'], ['relatorios', 'Relatórios da semana'], ['inteligencia', 'Inteligência de mercado']] },
     { id: 'biblioteca', nome: 'Biblioteca', icone: 'livro', itens: [['exercicios', 'Exercícios'], ['treinos', 'Treinos prontos'], ['conteudo', 'Conteúdo'], ['mobilidade', 'Mobilidade'], ['patologias', 'Patologias'], ['desvios', 'Desvios posturais'], ['corrida', 'Corrida']] }
   ];
@@ -21959,15 +21995,17 @@ function planoDoServidor(alunaRow){
     plano: ex.plano || null, desafioAtivo: ex.desafioAtivo || null, assinatura: ex.assinatura || null };
 }
 function alunaLogadaEstaBloqueada(alunaRow){ const pl = planoDoServidor(alunaRow); return !!pl && statusDoPlano(pl) === 'vencidas'; }
+let planoDaAlunaLogada = null; // o plano e a assinatura dela, como vieram do servidor no login (pro aviso da Início)
 function verificarBloqueioDaAluna(alunaRow){
   if(sessaoTipo !== 'aluna') return false;
   const a = planoDoServidor(alunaRow);
+  planoDaAlunaLogada = a;
   let tela = document.getElementById('tela-plano-vencido');
   if(!alunaLogadaEstaBloqueada(alunaRow)){ if(tela) tela.remove(); return false; }
   if(!tela){ tela = document.createElement('div'); tela.id = 'tela-plano-vencido'; document.body.appendChild(tela); }
   const primeiro = String((a && a.nome) || '').trim().split(/\s+/)[0];
   tela.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0B0A09);display:flex;align-items:center;justify-content:center;padding:24px;');
-  if(a && a.plano === 'assinatura'){ tela.innerHTML = htmlTelaDaAssinatura(primeiro, a.assinatura); return true; }
+  if(a && ehPlanoPago(a.plano)){ tela.innerHTML = htmlTelaDaAssinatura(primeiro, a.assinatura, a.plano); return true; }
   const fim = fimDoPlanoISO(a);
   const doDesafio = situacaoDoSoDesafio(a) === 'acabou';
   const texto = doDesafio ? 'Oi! Sou a ' + primeiro + ', meu desafio terminou e quero continuar treinando com vocês.' : 'Oi! Sou a ' + primeiro + ', meu plano do Time DNA Musa venceu e quero renovar.';
@@ -21980,27 +22018,54 @@ function verificarBloqueioDaAluna(alunaRow){
   return true;
 }
 
-// Tela da assinante sem pagamento valendo: assinar (ou assinar de novo) pelo Mercado Pago
+// Tela de quem está num plano pago sem pagamento valendo: pagar, renovar ou regularizar pelo Mercado Pago
 const ENDERECO_FUNCAO_MP = 'hyper-responder'; // endereço real da função "mercado-pago" no Supabase
 const PRECO_ASSINATURA_TELA = '49,90';
-function htmlTelaDaAssinatura(primeiro, s){
-  const cancelada = s && s.status === 'cancelada', recusado = s && s.status === 'ativa', aguardando = !s || s.status === 'aguardando';
-  const titulo = cancelada ? primeiro + ', tua assinatura foi cancelada' : (recusado ? primeiro + ', o pagamento da tua assinatura não passou' : 'Bem-vinda ao Protocolo Musa, ' + primeiro + '!');
-  const texto = cancelada ? 'Pra voltar a treinar com o teu treino e as tuas cargas guardadas, é só assinar de novo.'
-    : (recusado ? 'O Mercado Pago não conseguiu cobrar este mês. Confere o cartão ou assina de novo com outra forma de pagamento.'
-    : 'Teu treino é montado pela tua anamnese e progride a cada 4 semanas. Ele libera assim que a assinatura for confirmada.');
-  return '<div style="max-width:380px;width:100%;text-align:center;">' +
-    '<p style="font-family:\'EB Garamond\',Georgia,serif;font-size:26px;margin:0 0 10px;color:var(--text,#EDE6DA);">' + escaparHtmlFicha(titulo) + '</p>' +
-    '<p style="font-size:14px;line-height:1.55;color:var(--text-faint,#857C70);margin:0 0 18px;">' + texto + '</p>' +
-    '<p style="font-size:28px;font-weight:800;color:var(--gold-soft,#F0CF8E);margin:0 0 4px;">R$ ' + PRECO_ASSINATURA_TELA + '<small style="font-size:13px;font-weight:400;color:var(--text-faint,#857C70);"> /mês</small></p>' +
-    '<p style="font-size:11.5px;color:var(--text-faint,#857C70);margin:0 0 16px;">cancela quando quiser · pagamento pelo Mercado Pago</p>' +
-    htmlAvisoEmailDaAssinatura() +
-    '<button class="btn-gold" id="botao-assinar" style="display:block;width:100%;padding:13px;" onclick="irParaAssinatura()">' + (cancelada || recusado ? 'Assinar de novo' : 'Assinar') + '</button>' +
-    '<p id="assinar-erro" style="font-size:12px;color:#E2A33D;margin:8px 0 0;"></p>' +
-    (aguardando || recusado ? '<button class="btn-secondary" style="margin-top:10px;" onclick="window.location.reload()">Já paguei, atualizar</button>' : '') +
-    '<button class="btn-secondary" style="margin-top:10px;" onclick="sairDeVerdade()">Sair</button></div>';
+const LINK_ASSINATURAS_MP = 'https://www.mercadopago.com.br/subscriptions';
+function htmlTelaDaAssinatura(primeiro, s, plano){
+  plano = PLANOS_PAGOS[plano] ? plano : 'assinatura';
+  const P = PLANOS_PAGOS[plano];
+  const nuncaPagou = !s || !s.pagoAte;
+  const legado = plano === 'assinatura' && s && s.tipo !== 'avulso' && s.preapprovalId; // assinatura antiga, no cartão
+  const cancelada = s && s.status === 'cancelada';
+  const titulo = 'font-family:\'EB Garamond\',Georgia,serif;font-size:26px;margin:0 0 10px;color:var(--text,#EDE6DA);';
+  const sub = 'font-size:14px;line-height:1.55;color:var(--text-faint,#857C70);margin:0 0 18px;';
+  const preco = function(sufixo){ return '<p style="font-size:28px;font-weight:800;color:var(--gold-soft,#F0CF8E);margin:0 0 4px;">R$ ' + P.preco + '<small style="font-size:13px;font-weight:400;color:var(--text-faint,#857C70);"> ' + sufixo + '</small></p>'; };
+  const miudo = function(t){ return '<p style="font-size:11.5px;color:var(--text-faint,#857C70);margin:0 0 16px;">' + t + '</p>'; };
+  const botao = function(rotulo, alvo){ return '<button class="btn-gold" id="botao-assinar" style="display:block;width:100%;padding:13px;" onclick="irParaAssinatura(\'' + alvo + '\')">' + rotulo + '</button><p id="assinar-erro" style="font-size:12px;color:#E2A33D;margin:8px 0 0;"></p>'; };
+  const zap = function(t){ return '<a class="btn-secondary" style="display:block;text-decoration:none;margin-top:10px;padding:11px;" href="https://wa.me/' + WHATSAPP_RENOVACAO + '?text=' + encodeURIComponent(t) + '" target="_blank" rel="noopener">Chamar no WhatsApp</a>'; };
+  const jaPaguei = '<button class="btn-secondary" style="margin-top:10px;" onclick="window.location.reload()">Já paguei, atualizar</button>';
+  const sair = '<button class="btn-secondary" style="margin-top:10px;" onclick="sairDeVerdade()">Sair</button>';
+  const caixa = function(conteudo){ return '<div style="max-width:380px;width:100%;text-align:center;">' + conteudo + '</div>'; };
+
+  if(plano === 'anual' || legado){
+    if(!nuncaPagou && !cancelada){ // cartão recusado: regulariza no Mercado Pago
+      return caixa('<p style="' + titulo + '">' + escaparHtmlFicha(primeiro) + ', a mensalidade do teu plano não passou</p>' +
+        '<p style="' + sub + '">Teu treino e o suporte ficam pausados até o pagamento. Atualiza o cartão no Mercado Pago, em Assinaturas, e o acesso volta assim que a cobrança for aprovada.</p>' +
+        '<a class="btn-gold" style="display:block;text-decoration:none;padding:13px;" href="' + LINK_ASSINATURAS_MP + '" target="_blank" rel="noopener">Atualizar o cartão no Mercado Pago</a>' +
+        zap('Oi! Sou a ' + primeiro + ', a mensalidade do meu plano não passou no cartão.') + jaPaguei + sair);
+    }
+    if(cancelada){
+      return caixa('<p style="' + titulo + '">' + escaparHtmlFicha(primeiro) + ', teu plano foi cancelado</p>' +
+        '<p style="' + sub + '">Pra voltar a treinar com o teu treino e as tuas cargas guardadas, renova pelo plano Mensal (Pix ou cartão, sem cobrança automática) ou chama o suporte.</p>' +
+        '<p style="font-size:28px;font-weight:800;color:var(--gold-soft,#F0CF8E);margin:0 0 4px;">R$ ' + PLANOS_PAGOS.mensal.preco + '<small style="font-size:13px;font-weight:400;color:var(--text-faint,#857C70);"> por 30 dias</small></p>' +
+        miudo('Pix ou cartão à vista · pagamento pelo Mercado Pago') + botao('Renovar pelo Mensal', 'mensal') +
+        zap('Oi! Sou a ' + primeiro + ', meu plano foi cancelado e quero voltar.') + jaPaguei + sair);
+    }
+    return caixa('<p style="' + titulo + '">Bem-vinda ao Protocolo Musa, ' + escaparHtmlFicha(primeiro) + '!</p>' +
+      '<p style="' + sub + '">Teu plano Anual tem ' + P.texto + '. Ele libera assim que a primeira mensalidade for aprovada.</p>' +
+      preco('/mês, 12 meses') + miudo('cobrança automática no cartão · pagamento pelo Mercado Pago') +
+      htmlAvisoEmailDaAssinatura() + botao('Ativar no cartão', 'anual') + jaPaguei + sair);
+  }
+  // Assinatura e Mensal: pagamento avulso de 30 dias
+  const outro = plano === 'mensal' ? 'Oi! Sou a ' + primeiro + ', quero renovar meu plano.' : 'Oi! Sou a ' + primeiro + ', quero saber dos planos do Protocolo Musa.';
+  return caixa('<p style="' + titulo + '">' + escaparHtmlFicha(nuncaPagou ? 'Bem-vinda ao Protocolo Musa, ' + primeiro + '!' : primeiro + ', teus 30 dias terminaram') + '</p>' +
+    '<p style="' + sub + '">' + (nuncaPagou ? 'Teu plano ' + P.nome + ' tem ' + P.texto + '. Ele libera assim que o pagamento for aprovado.'
+      : 'Pra continuar com o teu treino' + (P.suporte ? ' e o suporte' : '') + ', é só renovar. Teu treino e as tuas cargas ficam guardados.') + '</p>' +
+    preco('por 30 dias') + miudo('Pix ou cartão à vista · sem cobrança automática') +
+    botao(nuncaPagou ? 'Pagar com Pix ou cartão' : 'Renovar por 30 dias', plano) + zap(outro) + jaPaguei + sair);
 }
-// O Mercado Pago só confirma se quem paga usar o MESMO e-mail do login do app (senão o botão "Confirmar" fica travado)
+// No Anual (assinatura no cartão), o Mercado Pago só confirma se quem paga usar o MESMO e-mail do login do app
 function emailDoLoginDaAluna(){ return String((sessaoUsuarioAtual && sessaoUsuarioAtual.email) || '').trim().toLowerCase(); }
 function htmlAvisoEmailDaAssinatura(){
   const email = emailDoLoginDaAluna();
@@ -22008,25 +22073,171 @@ function htmlAvisoEmailDaAssinatura(){
     '<b style="color:var(--gold-soft,#F0CF8E);">Importante:</b> no Mercado Pago, use o mesmo e-mail que você usa pra entrar no app' + (email ? ': <b style="word-break:break-all;">' + escaparHtmlFicha(email) + '</b>' : '') + '.<br>' +
     'Se ele pedir pra entrar numa conta, entre com esse e-mail. Se for pagar sem entrar, digite esse mesmo e-mail. Com outro e-mail, o botão de confirmar fica travado.</div>';
 }
+async function chamarFuncaoMercadoPago(corpo){
+  let jwt = '';
+  try { const ss = await supabaseClient.auth.getSession(); jwt = ss && ss.data && ss.data.session ? ss.data.session.access_token : ''; } catch(e){}
+  if(!jwt) throw new Error('entre de novo na sua conta');
+  const r = await fetch(SUPABASE_URL + '/functions/v1/' + ENDERECO_FUNCAO_MP, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + jwt }, body: JSON.stringify(corpo) });
+  let j = {}; try { j = await r.json(); } catch(e){}
+  if(!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
 // Pede o link pra função (com o login dela) e abre o pagamento do Mercado Pago
-async function irParaAssinatura(){
-  const botao = document.getElementById('botao-assinar'), erro = document.getElementById('assinar-erro');
+async function irParaAssinatura(plano, idBotao, idErro){
+  const botao = document.getElementById(idBotao || 'botao-assinar'), erro = document.getElementById(idErro || 'assinar-erro');
+  const textoAntes = botao ? botao.textContent : '';
   if(botao){ botao.disabled = true; botao.textContent = 'Abrindo o pagamento...'; }
   try {
-    let jwt = '';
-    try { const ss = await supabaseClient.auth.getSession(); jwt = ss && ss.data && ss.data.session ? ss.data.session.access_token : ''; } catch(e){}
-    if(!jwt) throw new Error('entre de novo na sua conta');
-    const r = await fetch(SUPABASE_URL + '/functions/v1/' + ENDERECO_FUNCAO_MP, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + jwt }, body: JSON.stringify({ acao: 'link' }) });
-    let corpo = {}; try { corpo = await r.json(); } catch(e){}
+    const corpo = await chamarFuncaoMercadoPago(PLANOS_PAGOS[plano] ? { acao: 'link', plano: plano } : { acao: 'link' });
     if(corpo.jaAtiva){ window.location.reload(); return true; }
-    if(!r.ok || !corpo.link) throw new Error(corpo.error || ('HTTP ' + r.status));
+    if(!corpo.link) throw new Error(corpo.error || 'o Mercado Pago não devolveu o link');
     window.location.href = corpo.link;
     return true;
   } catch(e){
     if(erro) erro.textContent = 'Não consegui abrir o pagamento: ' + String((e && e.message) || e);
-    if(botao){ botao.disabled = false; botao.textContent = 'Tentar de novo'; }
+    if(botao){ botao.disabled = false; botao.textContent = textoAntes && !/Abrindo/.test(textoAntes) ? textoAntes : 'Tentar de novo'; }
     return false;
   }
+}
+
+// Aviso na Início, 3 dias antes de vencer (no Anual: conferir o cartão; nos outros: o botão Renovar)
+function htmlAvisoDoPlanoNaHome(a, agora){
+  if(!a || !ehPlanoPago(a.plano) || !assinaturaEstaValendo(a, agora)) return '';
+  const d = diasAtePagoAte(a, agora);
+  if(d == null || d > 3) return '';
+  const quando = d <= 0 ? 'hoje' : (d === 1 ? 'amanhã' : 'em ' + d + ' dias');
+  const data = dataBR(dataLocalISO(new Date(a.assinatura.pagoAte)));
+  if(a.plano === 'anual'){
+    return '<div class="aviso-plano-home"><p class="aph-lbl">Teu plano</p><p class="aph-tit">A mensalidade vence ' + quando + ' (' + data + ')</p>' +
+      '<p class="aph-txt">A cobrança é automática no cartão. Confere se ele está com limite e dentro da validade, pra teu treino e teu suporte seguirem ativos.</p></div>';
+  }
+  return '<div class="aviso-plano-home"><p class="aph-lbl">Teu plano</p><p class="aph-tit">Teu plano vence ' + quando + ' (' + data + ')</p>' +
+    '<p class="aph-txt">Renova agora com Pix ou cartão e os 30 dias novos começam quando os atuais terminarem.</p>' +
+    '<button class="btn-gold" id="botao-renovar-home" style="width:auto;padding:10px 18px;font-size:13.5px;margin:4px 0 0;" onclick="irParaAssinatura(\'' + a.plano + '\', \'botao-renovar-home\', \'renovar-home-erro\')">Renovar por R$ ' + PLANOS_PAGOS[a.plano].preco + '</button>' +
+    '<p id="renovar-home-erro" style="font-size:12px;color:#E2A33D;margin:6px 0 0;"></p></div>';
+}
+function renderAvisoDoPlanoNaHome(agora){
+  const hero = document.getElementById('home-treino-hoje');
+  if(!hero || !hero.parentNode) return;
+  let el = document.getElementById('home-aviso-plano');
+  if(!el){ el = document.createElement('div'); el.id = 'home-aviso-plano'; hero.parentNode.insertBefore(el, hero); }
+  const a = planoDaAlunaLogada || (typeof obterAlunaLogadaOuCriar === 'function' ? obterAlunaLogadaOuCriar() : null);
+  el.innerHTML = htmlAvisoDoPlanoNaHome(a, agora);
+}
+
+// ----- Painel: link de pagamento pra mandar no WhatsApp (ficha > Plano e dados) -----
+const cobrancaNaFicha = {}; // nome -> { plano, emailPagador, link, carregando, erro }
+function nomeMetodoPagamento(m){ return { bank_transfer: 'Pix', pix: 'Pix', credit_card: 'cartão de crédito', debit_card: 'cartão de débito', account_money: 'saldo Mercado Pago' }[m] || (m || ''); }
+function textoSituacaoDoPlanoPago(a, agora){
+  if(!ehPlanoPago(a.plano)) return 'não está num plano pago pelo app';
+  const s = a.assinatura || {};
+  if(!s.pagoAte) return s.status === 'aguardando' ? 'aguardando o primeiro pagamento' : 'ainda não pagou';
+  const ate = dataBR(dataLocalISO(new Date(s.pagoAte)));
+  if(s.status === 'cancelada') return 'cancelou · acesso até ' + ate;
+  if(s.status === 'pausada') return 'pausada (cartão recusado) · pago até ' + ate;
+  return assinaturaEstaValendo(a, agora) ? 'em dia · pago até ' + ate : 'vencida desde ' + ate + ' · treino trancado';
+}
+function htmlCobrancaDaFicha(a){
+  const n = JSON.stringify(a.nome).replace(/"/g, '&quot;');
+  const st = cobrancaNaFicha[a.nome] || {};
+  const escolhido = st.plano || (ehPlanoPago(a.plano) ? a.plano : 'mensal');
+  const linha = function(r, v){ return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--border);"><span style="color:var(--text-faint);">' + r + '</span><span style="text-align:right;">' + v + '</span></div>'; };
+  const s = a.assinatura || {};
+  const ult = s.ultimoPagamento;
+  let h = '<p class="section-label" style="margin-top:4px;">Pagamento pelo Mercado Pago</p><div class="info-box" id="cobranca-ficha">' +
+    linha('Plano', escaparHtmlFicha(ehPlanoPago(a.plano) ? PLANOS_PAGOS[a.plano].nome : (NOMES_PLANO[planoDaAluna(a).plano] || 'Consultoria'))) +
+    linha('Situação', escaparHtmlFicha(textoSituacaoDoPlanoPago(a))) +
+    (ult ? linha('Último pagamento', escaparHtmlFicha(dataBR(dataLocalISO(new Date(ult.em))) + (veValoresDoPlano() && ult.valor != null ? ' · ' + formatarReaisPainel(Number(ult.valor)) : '') + (ult.metodo ? ' · ' + nomeMetodoPagamento(ult.metodo) : '') + (ult.status && ult.status !== 'approved' ? ' · ' + ult.status : ''))) : '') +
+    '<p class="txt" style="font-size:12px;margin:10px 0 6px;">Gerar link de pagamento pra mandar no WhatsApp:</p>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + Object.keys(PLANOS_PAGOS).map(function(k){
+      const P = PLANOS_PAGOS[k];
+      return '<span class="chip' + (k === escolhido ? ' active' : '') + '" style="cursor:pointer;" onclick="escolherPlanoDaCobranca(' + n + ',\'' + k + '\')">' + P.nome + ' · ' + (k === 'anual' ? '12x R$ ' + P.preco : 'R$ ' + P.preco) + '</span>';
+    }).join('') + '</div>' +
+    (escolhido === 'anual' ? '<input class="form-input" id="cobranca-email-mp" style="margin-top:8px;" type="email" placeholder="E-mail da conta do Mercado Pago dela" value="' + escaparHtmlFicha(st.emailPagador || a.email || '') + '" oninput="cobrancaNaFicha[' + n + '] = Object.assign(cobrancaNaFicha[' + n + '] || {}, { emailPagador: this.value })">' +
+      '<p class="txt" style="font-size:11px;color:var(--text-faint);margin:4px 0 0;">No Anual (cartão automático), o Mercado Pago só confirma com o e-mail da conta dela lá. Pergunta pra ela antes.</p>' : '') +
+    '<button class="btn-gold" style="width:auto;padding:9px 16px;margin-top:10px;font-size:13px;"' + (st.carregando ? ' disabled' : '') + ' onclick="gerarLinkDaCobranca(' + n + ')">' + (st.carregando ? 'Gerando...' : 'Gerar link de pagamento') + '</button>' +
+    (st.erro ? '<p style="font-size:12px;color:#E2A33D;margin:8px 0 0;">' + escaparHtmlFicha(st.erro) + '</p>' : '') +
+    (st.link ? htmlLinkGeradoDaCobranca(a, st) : '') +
+    '</div>';
+  return h;
+}
+function mensagemDoLinkDePagamento(a, st){
+  const P = PLANOS_PAGOS[st.planoDoLink] || PLANOS_PAGOS.mensal;
+  const primeiro = String(a.nome || '').trim().split(/\s+/)[0];
+  if(st.planoDoLink === 'anual'){
+    return 'Oi, ' + primeiro + '! Aqui está o link pra ativar teu plano Anual do Protocolo Musa, 12 mensalidades de R$ ' + P.preco + ' no cartão: ' + st.link +
+      '\n\nNo Mercado Pago, usa o e-mail ' + (st.emailDoLink || a.email) + '. Assim que a primeira mensalidade for aprovada, teu acesso libera no app.';
+  }
+  return 'Oi, ' + primeiro + '! Aqui está o link pra ativar teu plano ' + P.nome + ' do Protocolo Musa, R$ ' + P.preco + ' por 30 dias. Dá pra pagar com Pix ou cartão: ' + st.link +
+    '\n\nAssim que o pagamento for aprovado, teu acesso libera no app.';
+}
+function htmlLinkGeradoDaCobranca(a, st){
+  const n = JSON.stringify(a.nome).replace(/"/g, '&quot;');
+  const msg = mensagemDoLinkDePagamento(a, st);
+  const fone = String(a.telefone || '').replace(/\D/g, '');
+  const fone55 = fone ? (fone.length <= 11 ? '55' + fone : fone) : '';
+  return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">' +
+    '<p class="txt" style="font-size:12px;margin:0 0 6px;color:var(--gold-soft);">Link do plano ' + escaparHtmlFicha(PLANOS_PAGOS[st.planoDoLink].nome) + ' pronto:</p>' +
+    '<textarea class="form-input" id="cobranca-mensagem" rows="5" style="font-size:12.5px;">' + escaparHtmlFicha(msg) + '</textarea>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' +
+      '<button class="pg-b" onclick="copiarMensagemDaCobranca(' + n + ')">Copiar mensagem</button>' +
+      (fone55 ? '<a class="pg-b" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://wa.me/' + fone55 + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Abrir no WhatsApp dela</a>' : '') +
+    '</div>' +
+    (st.aviso ? '<p class="txt" style="font-size:11.5px;color:var(--text-faint);margin:8px 0 0;">' + escaparHtmlFicha(st.aviso) + '</p>' : '') + '</div>';
+}
+function redesenharCobrancaDaFicha(nome){
+  const a = alunasPersonal.find(function(x){ return x.nome === nome; });
+  const el = document.getElementById('cobranca-ficha');
+  if(!a || !el) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = htmlCobrancaDaFicha(a);
+  const novo = tmp.querySelector ? tmp.querySelector('#cobranca-ficha') : null;
+  if(novo) el.innerHTML = novo.innerHTML; else { const i = alunasPersonal.indexOf(a); if(i !== -1) openAlunaDetail(i); }
+}
+function escolherPlanoDaCobranca(nome, plano){
+  if(!PLANOS_PAGOS[plano]) return;
+  cobrancaNaFicha[nome] = Object.assign(cobrancaNaFicha[nome] || {}, { plano: plano, erro: null });
+  redesenharCobrancaDaFicha(nome);
+}
+async function gerarLinkDaCobranca(nome){
+  const a = alunasPersonal.find(function(x){ return x.nome === nome; });
+  if(!a) return false;
+  const st = cobrancaNaFicha[nome] = Object.assign(cobrancaNaFicha[nome] || {}, { erro: null });
+  const plano = st.plano || (ehPlanoPago(a.plano) ? a.plano : 'mensal');
+  if(!a.email){ st.erro = 'A ficha precisa ter e-mail. Preencha o e-mail dela em Dados, salve e tente de novo.'; redesenharCobrancaDaFicha(nome); return false; }
+  const campo = document.getElementById('cobranca-email-mp');
+  const emailPagador = plano === 'anual' ? String((campo && campo.value) || st.emailPagador || a.email).trim().toLowerCase() : '';
+  st.carregando = true; redesenharCobrancaDaFicha(nome);
+  try {
+    const r = await chamarFuncaoMercadoPago({ acao: 'linkPersonal', plano: plano, email: a.email, emailPagador: emailPagador || undefined });
+    st.carregando = false;
+    if(r.jaAtiva){ st.erro = 'Ela já tem o plano Anual ativo no cartão. Não precisa de outro link.'; st.link = null; redesenharCobrancaDaFicha(nome); return false; }
+    if(!r.link) throw new Error('o Mercado Pago não devolveu o link');
+    st.link = r.link; st.planoDoLink = plano; st.emailDoLink = emailPagador || a.email;
+    // Ficha sem plano valendo (aluna nova ou plano vencido): já passa pro plano escolhido, e o treino libera quando pagar.
+    // Se ela ainda está num plano da consultoria que vale, nada muda agora: o plano troca sozinho quando o pagamento aprovar.
+    const valeAgora = !ehPlanoPago(a.plano) && a.dataFechouPlano && (statusDoPlano(a) === 'ativas' || statusDoPlano(a) === 'porvencer');
+    if(!valeAgora && a.plano !== plano){
+      a.plano = plano;
+      try { salvarPerfilAlunaNoSupabase(a.nome); } catch(e){}
+      st.aviso = 'A ficha passou pro plano ' + PLANOS_PAGOS[plano].nome + '. O treino dela libera assim que o pagamento for aprovado.';
+    } else {
+      st.aviso = valeAgora ? 'O plano atual dela continua valendo. Quando o pagamento for aprovado, a ficha passa pro ' + PLANOS_PAGOS[plano].nome + ' sozinha.' : 'O treino dela libera assim que o pagamento for aprovado.';
+    }
+    redesenharCobrancaDaFicha(nome);
+    return true;
+  } catch(e){
+    st.carregando = false; st.erro = 'Não consegui gerar o link: ' + String((e && e.message) || e);
+    redesenharCobrancaDaFicha(nome);
+    return false;
+  }
+}
+function copiarMensagemDaCobranca(nome){
+  const a = alunasPersonal.find(function(x){ return x.nome === nome; });
+  const st = cobrancaNaFicha[nome];
+  if(!a || !st || !st.link) return false;
+  const campo = document.getElementById('cobranca-mensagem');
+  const texto = campo && campo.value ? campo.value : mensagemDoLinkDePagamento(a, st);
+  try { navigator.clipboard.writeText(texto); mostrarConfirmacaoSalvamento(true, 'Mensagem copiada. Cola no WhatsApp dela.'); return true; } catch(e){ return false; }
 }
 
 // ----- Painel do Personal: assinantes (07/12) -----
@@ -24232,12 +24443,88 @@ async function renderAssinantes(){
   const area = document.getElementById('assinantes-area');
   if(!area) return;
   if(!assinantesCarregados) area.innerHTML = '<p class="txt">Carregando...</p>';
+  let pagamentos = [];
   try {
     const r = await supabaseClient.from('assinaturas').select('*').order('atualizado_em', { ascending: false });
     if(r.error) throw new Error(/assinaturas|does not exist|relation/i.test(r.error.message || '') ? 'a tabela de assinaturas ainda não existe no Supabase (rode o SQL da assinatura)' : r.error.message);
     assinantesCarregados = r.data || [];
+    const pg = await supabaseClient.from('pagamentos').select('*').order('atualizado_em', { ascending: false });
+    pagamentos = pg.error ? [] : (pg.data || []);
   } catch(e){ area.innerHTML = '<div class="info-box"><p class="txt">Não consegui carregar: ' + escaparHtmlFicha(String((e && e.message) || e)) + '</p></div>'; return; }
-  area.innerHTML = htmlAssinantes(assinantesCarregados);
+  area.innerHTML = '<div id="links-fixos-area">' + htmlLinksFixos() + '</div>' + htmlPlanosPagos(alunasPersonal, pagamentos, Date.now()) + (assinantesCarregados.length ? '<p class="section-label" style="margin-top:20px;">Assinaturas no cartão</p>' + htmlAssinantes(assinantesCarregados) : '');
+}
+// Links fixos: um por plano, pra mandar no WhatsApp antes de ter ficha. Quem paga já vira ficha sozinha
+// (com o e-mail, o nome e o telefone do pagamento), no plano pago e com os 30 dias liberados.
+let linksFixosDoMusa = null; // { links: { assinatura: { link, valor }, ... } } | { erro } | { carregando }
+function mensagemDoLinkFixo(plano, link){
+  const P = PLANOS_PAGOS[plano];
+  if(plano === 'anual') return 'Aqui está o link do plano Anual do Protocolo Musa, 12 mensalidades de R$ ' + P.preco + ' no cartão: ' + link +
+    '\n\nNo Mercado Pago, usa o e-mail que tu vai usar pra entrar no app. Assim que a primeira mensalidade for aprovada, eu te mando a anamnese.';
+  return 'Aqui está o link do plano ' + P.nome + ' do Protocolo Musa, R$ ' + P.preco + ' por 30 dias, com Pix ou cartão: ' + link +
+    '\n\nNo pagamento, usa o e-mail que tu vai usar pra entrar no app. Assim que for aprovado, eu te mando a anamnese.';
+}
+function htmlLinksFixos(){
+  const st = linksFixosDoMusa;
+  let h = '<p class="section-label" style="margin-top:4px;">Links pra vender no WhatsApp</p><div class="info-box" style="margin-bottom:16px;">' +
+    '<p class="txt" style="font-size:12.5px;margin:0 0 8px;">Um link fixo por plano, que serve pra qualquer aluna. Quem paga vira ficha sozinha, com o e-mail, o nome e o telefone do pagamento, já com os 30 dias liberados. Aí é só mandar a anamnese.</p>';
+  if(!st || st.erro){
+    h += '<button class="btn-gold" style="width:auto;padding:9px 16px;font-size:13px;" onclick="carregarLinksFixos()">Mostrar os links</button>' +
+      (st && st.erro ? '<p style="font-size:12px;color:#E2A33D;margin:8px 0 0;">Não consegui buscar os links: ' + escaparHtmlFicha(st.erro) + '</p>' : '');
+    return h + '</div>';
+  }
+  if(st.carregando) return h + '<p class="txt" style="margin:0;">Buscando os links...</p></div>';
+  Object.keys(PLANOS_PAGOS).forEach(function(k){
+    const l = st.links && st.links[k];
+    if(!l || !l.link) return;
+    const P = PLANOS_PAGOS[k];
+    h += '<div style="padding:10px 0;border-top:1px solid var(--border);"><p style="margin:0 0 4px;font-size:13.5px;"><b>' + P.nome + '</b> · ' + (k === 'anual' ? '12x R$ ' + P.preco + ' no cartão' : 'R$ ' + P.preco + ' por 30 dias, Pix ou cartão') + '</p>' +
+      '<p class="txt" style="font-size:11.5px;word-break:break-all;margin:0 0 6px;color:var(--gold-soft);">' + escaparHtmlFicha(l.link) + '</p>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="pg-b" onclick="copiarLinkFixo(\'' + k + '\', false)">Copiar link</button><button class="pg-b" onclick="copiarLinkFixo(\'' + k + '\', true)">Copiar mensagem</button></div></div>';
+  });
+  return h + '</div>';
+}
+async function carregarLinksFixos(){
+  linksFixosDoMusa = { carregando: true };
+  const area = document.getElementById('links-fixos-area'); if(area) area.innerHTML = htmlLinksFixos();
+  try { linksFixosDoMusa = await chamarFuncaoMercadoPago({ acao: 'linksFixos' }); }
+  catch(e){ linksFixosDoMusa = { erro: String((e && e.message) || e) }; }
+  const area2 = document.getElementById('links-fixos-area'); if(area2) area2.innerHTML = htmlLinksFixos();
+  return linksFixosDoMusa;
+}
+function copiarLinkFixo(plano, comMensagem){
+  const l = linksFixosDoMusa && linksFixosDoMusa.links && linksFixosDoMusa.links[plano];
+  if(!l || !l.link) return false;
+  const texto = comMensagem ? mensagemDoLinkFixo(plano, l.link) : l.link;
+  try { navigator.clipboard.writeText(texto); mostrarConfirmacaoSalvamento(true, comMensagem ? 'Mensagem copiada. Cola no WhatsApp.' : 'Link copiado.'); return true; } catch(e){ return false; }
+}
+// Resumo dos planos pagos pelas fichas (o "pago até" que a função grava) e pelos pagamentos do mês
+function resumoDosPlanosPagos(alunas, pagamentos, agora){
+  const ini = new Date(agora); ini.setDate(1); ini.setHours(0, 0, 0, 0);
+  const lista = (alunas || []).filter(function(a){ return a && !a.alunaDeTeste && ehPlanoPago(a.plano); });
+  const porPlano = {}; Object.keys(PLANOS_PAGOS).forEach(function(k){ porPlano[k] = 0; });
+  let ativas = 0, vencidas = 0, vencendo = 0;
+  lista.forEach(function(a){
+    if(assinaturaEstaValendo(a, agora)){ ativas++; porPlano[a.plano]++; const d = diasAtePagoAte(a, agora); if(d != null && d <= 3) vencendo++; }
+    else vencidas++;
+  });
+  const doMes = (pagamentos || []).filter(function(p){ return p.status === 'approved' && p.aprovado_em && new Date(p.aprovado_em) >= ini; });
+  return { lista: lista, ativas: ativas, vencidas: vencidas, vencendo: vencendo, porPlano: porPlano, recebidoNoMes: doMes.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0), pagamentosNoMes: doMes.length };
+}
+function htmlPlanosPagos(alunas, pagamentos, agora){
+  const r = resumoDosPlanosPagos(alunas, pagamentos, agora);
+  const kpi = function(n, t){ return '<div class="info-box" style="flex:1;min-width:130px;margin:0;"><p style="font-size:20px;font-weight:800;margin:0;color:var(--gold-soft);">' + n + '</p><p class="txt" style="font-size:11.5px;margin:2px 0 0;">' + t + '</p></div>'; };
+  let h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' + kpi(r.ativas, 'em dia') + kpi(r.vencendo, 'vencem em até 3 dias') + kpi(r.vencidas, 'vencidas (treino trancado)') +
+    (veValoresDoPlano() ? kpi(formatarReaisPainel(r.recebidoNoMes), 'recebido no mês (' + r.pagamentosNoMes + (r.pagamentosNoMes === 1 ? ' pagamento' : ' pagamentos') + ')') : '') + '</div>' +
+    '<p class="txt" style="font-size:12px;margin:0 0 14px;color:var(--text-faint);">' + Object.keys(PLANOS_PAGOS).map(function(k){ return PLANOS_PAGOS[k].nome + ': ' + r.porPlano[k]; }).join(' · ') + '</p>';
+  if(!r.lista.length) return h + '<div class="info-box"><p class="txt" style="margin:0;">Nenhuma aluna num plano pago ainda. Abre a ficha dela, em Plano e dados, e gera o link de pagamento pra mandar no WhatsApp.</p></div>';
+  const ordem = r.lista.slice().sort(function(x, y){ const dx = diasAtePagoAte(x, agora), dy = diasAtePagoAte(y, agora); return (dx == null ? -1e9 : dx) - (dy == null ? -1e9 : dy); });
+  return h + ordem.map(function(a){
+    const i = alunasPersonal.indexOf(a);
+    const valendo = assinaturaEstaValendo(a, agora), d = diasAtePagoAte(a, agora);
+    const cls = !valendo ? 'fc-ruim' : (d != null && d <= 3 ? 'fc-alerta' : 'fc-ok');
+    return '<div class="list-item" style="align-items:center;gap:10px;cursor:pointer;" onclick="openAlunaDetail(' + i + ')"><span style="flex:1;"><b>' + escaparHtmlFicha(a.nome) + '</b><small style="display:block;color:var(--text-faint);">' + PLANOS_PAGOS[a.plano].nome + '</small></span>' +
+      '<span class="fc ' + cls + '">' + escaparHtmlFicha(textoSituacaoDoPlanoPago(a, agora)) + '</span></div>';
+  }).join('');
 }
 function htmlAssinantes(lista, agora){
   const r = resumoDosAssinantes(lista, agora);
@@ -24625,11 +24912,8 @@ const PASSOS_TOUR = [
     texto: 'Ao confirmar, o exercício fica travado e o sistema já mostra a carga sugerida pra próxima semana. Na semana seguinte, essa sugestão (aumentar, manter ou reduzir a carga) aparece aqui dentro, junto com o que você fez da última vez. Errou a carga ou as repetições? Toque em "Editar" ao lado do aviso de salvo e corrija.',
     textoCentro: 'Ao tocar em Confirmar, o exercício fica travado e o sistema já mostra a carga sugerida pra próxima semana. Na semana seguinte, essa sugestão (aumentar, manter ou reduzir a carga) aparece dentro do exercício, junto com o que você fez da última vez. Errou a carga ou as repetições? Toque em "Editar" ao lado do aviso de salvo e corrija.' },
   { parte: 3, preparar: tourIrParaTreino, seletor: '[title="Ver opções parecidas"]', titulo: 'Opções parecidas',
-    texto: 'Essa barrinha dourada no canto de cada exercício mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.',
-    textoCentro: 'Na lateral de cada exercício tem uma barrinha dourada que mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.' },
-  { parte: 3, preparar: tourExpandirExercicio, seletor: tourDentroDoExpandido('[onclick^="mostrarAlternativaEmergencia("]'), titulo: 'Equipamento ocupado',
-    texto: 'Se o equipamento estiver ocupado, toque em "Ver alternativa". O app mostra uma opção, geralmente com halteres, pra você não perder o exercício.',
-    textoCentro: 'Se o equipamento estiver ocupado, dentro do exercício tem o link "Ver alternativa". O app mostra uma opção, geralmente com halteres, pra você não perder o exercício.' },
+    texto: 'Esse botão "Opções", no canto de cada exercício, mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.',
+    textoCentro: 'No canto de cada exercício tem o botão "Opções", que mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.' },
   { parte: 3, preparar: tourIrParaTreino, seletor: '#btn-registrar-treino-dia', titulo: 'Registrar o treino',
     texto: 'Quando terminar, toque em "Registrar treino de hoje". É ele que conta o dia como feito: alimenta a sua constância e o seu DNA Score, e deixa seu personal acompanhar. Você não precisa anotar a carga pra registrar, mas anotar é o que gera a sugestão de progressão. Se você confirmar 3 exercícios, o treino já é registrado sozinho. Se registrar sem querer, no mesmo dia aparece "Registrei sem querer. Desfazer" logo abaixo do botão.',
     textoCentro: 'Quando terminar, toque em "Registrar treino de hoje", no fim do treino. É ele que conta o dia como feito: alimenta a sua constância e o seu DNA Score, e deixa seu personal acompanhar. Você não precisa anotar a carga pra registrar, mas anotar é o que gera a sugestão de progressão. Se você confirmar 3 exercícios, o treino já é registrado sozinho. Se registrar sem querer, no mesmo dia aparece "Registrei sem querer. Desfazer" logo abaixo do botão.' },
@@ -26422,8 +26706,59 @@ function aplicarIdentidadeVisual(nome){
 }
 aplicarIdentidadeVisual(NOME_ALUNA_LOGADA);
 
+// 10/12: exercícios do treino aberto que pedem vídeo de técnica (mesma regra de antes: iniciante até o personal
+// aprovar; intermediária/avançada a cada 2 semanas se nunca foi conferido). Os que já estão "pendente" não entram.
+function exerciciosQuePedemVideoHoje(){
+  if(sessaoTipo !== 'aluna' || detailDiaAtual == null || typeof dias === 'undefined') return [];
+  const d = dias[detailDiaAtual];
+  const a = alunasPersonal.find(function(x){ return x.nome === NOME_ALUNA_LOGADA; });
+  if(!d || d.descanso || d.tabata || !a) return [];
+  const prog = getProgressoAluna(NOME_ALUNA_LOGADA);
+  const semanaPar = prog ? (prog.semana % 2 === 0) : false;
+  const nomes = [];
+  (d.ex || []).forEach(function(linha){
+    String(linha).split('|||').forEach(function(parte){
+      const nome = String(parte).split(' · ')[0].trim();
+      if(!nome || /^(Bi-set|Tri-set|Giant set|Circuito)$/i.test(nome) || nomes.indexOf(nome) !== -1) return;
+      if(a.tecnicaAprovada && a.tecnicaAprovada[nome] === 'pendente') return;
+      const precisa = precisaAprovacaoTecnica(a, nome);
+      if(precisa === true || (precisa === 'periodica' && semanaPar)) nomes.push(nome);
+    });
+  });
+  return nomes;
+}
+function abrirAvisoVideoDoTreino(nomes){
+  const velha = document.getElementById('janela-aviso-video');
+  if(velha) velha.remove();
+  const janela = document.createElement('div');
+  janela.id = 'janela-aviso-video';
+  janela.className = 'sheet-fundo';
+  janela.innerHTML = '<div class="sheet" data-tipo="video"><span class="sheet-alca"></span><p class="sheet-lbl">Antes de começar</p>' +
+    '<p class="sheet-tit">Grava um vídeo do treino de hoje e manda pro teu personal.</p>' +
+    '<p class="txt" style="font-size:13px;margin:0 0 8px;">É pra conferir a tua técnica. Pode ser uma série de cada um, filmando de lado e pegando o corpo inteiro:</p>' +
+    '<ul class="aviso-video-lista">' + nomes.map(function(n){ return '<li>' + escaparHtmlFicha(capitalizarNomeExercicio(n)) + '</li>'; }).join('') + '</ul>' +
+    '<button class="btn-gold" style="width:100%;margin-top:6px;" onclick="confirmarAvisoVideoDoTreino()">Ok, entendi</button></div>';
+  document.body.appendChild(janela);
+}
+function confirmarAvisoVideoDoTreino(){
+  const nomes = exerciciosQuePedemVideoHoje();
+  const a = alunasPersonal.find(function(x){ return x.nome === NOME_ALUNA_LOGADA; });
+  if(a && nomes.length){
+    if(!a.tecnicaAprovada) a.tecnicaAprovada = {};
+    nomes.forEach(function(n){ a.tecnicaAprovada[n] = 'pendente'; }); // o personal vê na ficha e aprova quando receber o vídeo
+    salvarPerfilAlunaNoSupabase(a.nome);
+  }
+  const j = document.getElementById('janela-aviso-video');
+  if(j) j.remove();
+  if(!cronometroRodando) alternarCronometro();
+}
+
 function alternarCronometro(){
   const btn = document.getElementById('cronometro-btn');
+  if(!cronometroRodando && cronometroSegundos === 0){
+    const pedemVideo = exerciciosQuePedemVideoHoje();
+    if(pedemVideo.length){ abrirAvisoVideoDoTreino(pedemVideo); return; }
+  }
   if(!cronometroRodando){
     cronometroRodando = true;
     btn.textContent = 'Pausar';
@@ -30306,18 +30641,8 @@ if(type === 'central'){
           ? '<div class="video-block" style="margin-bottom:8px;"><iframe src="' + embedVideo + '" title="' + nomeEx + '" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>'
           : '';
 
-        const precisaTecnica = precisaAprovacaoTecnica(alunaAtual, nomeEx);
-        const semanaPar = prog ? (prog.semana % 2 === 0) : false;
-        const mostrarAvisoTecnica = precisaTecnica === true || (precisaTecnica === 'periodica' && semanaPar);
-        let avisoTecnica = '';
-        if(mostrarAvisoTecnica){
-          const jaSolicitado = alunaAtual.tecnicaAprovada && alunaAtual.tecnicaAprovada[nomeEx] === 'pendente';
-          avisoTecnica = jaSolicitado
-            ? '<p style="font-size:11px;color:var(--gold-soft);margin:2px 0 8px;">📹 Vídeo enviado, aguardando seu personal analisar.</p>'
-            : '<p style="font-size:11px;color:var(--gold-soft);margin:2px 0 8px;cursor:pointer;" onclick="pedirVideoTecnicaAluna(\'' + nomeEx.replace(/'/g,"\\'") + '\')">📹 Grave um vídeo desse exercício e envie pro seu personal analisar a técnica</p>';
-        }
-
-        const alternativaHtml = '<p style="font-size:11px;color:var(--text-faint);margin:2px 0 8px;cursor:pointer;" onclick="mostrarAlternativaEmergencia(' + j + ',\'' + nomeEx.replace(/'/g,"\\'") + '\')">Equipamento ocupado? Ver alternativa</p><div id="alt-emergencia-' + j + '" style="display:none;margin-bottom:8px;"></div>';
+        // 10/12: o pedido de vídeo saiu de dentro de cada exercício (agora é um aviso só, ao iniciar o treino)
+        // e o "Equipamento ocupado? Ver alternativa" foi removido.
 
         const metodoDoExercicio = d.metodos && d.metodos[j];
         // Combos (Bi-set/Tri-set) guardam um objeto {tipo, parceiros}, os outros métodos continuam
@@ -30348,8 +30673,6 @@ if(type === 'central'){
         const conteudoExpandido = cardRecado + playerVideo +
           cardMetodo +
           (descanso ? pillsSeries : '') +
-          avisoTecnica +
-          alternativaHtml +
           notaSemanaAnterior +
           htmlBlocoConfirmarExercicio(j, nomeEx, prog);
 
@@ -30365,8 +30688,8 @@ if(type === 'central'){
                 '</span><small class="ex-prescricao">' + escaparHtmlFicha(textoPrescricaoDoExercicio(partes[1], descanso)) + '</small></span></span>' +
               '<span class="ex-play" title="Ver o vídeo" onclick="abrirVideoApenasExercicio(\'' + nomeEx.replace(/'/g,"\\'") + '\', event)"><i class="ti ti-player-play-filled"></i></span>' +
             '</div>' +
-            '<div style="width:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--card-2);" title="Ver opções parecidas" onclick="event.stopPropagation();alternarSubstituicoesInline(' + j + ',\'' + nomeEx.replace(/'/g,"\\'") + '\')">' +
-              '<div style="width:3px;height:24px;border-radius:2px;background:var(--gold-soft);"></div>' +
+            '<div class="ex-opcoes" title="Ver opções parecidas" onclick="event.stopPropagation();alternarSubstituicoesInline(' + j + ',\'' + nomeEx.replace(/'/g,"\\'") + '\')">' +
+              '<span class="ex-opcoes-ic"><i class="ti ti-arrows-exchange"></i></span><span class="ex-opcoes-txt">Opções</span>' +
             '</div>' +
           '</div>' +
           '<div id="subs-inline-' + j + '" style="display:none;padding:0 12px;"></div>' +
