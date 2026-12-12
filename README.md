@@ -1,4 +1,4 @@
-[dna_musa_206.html](https://github.com/user-attachments/files/36270339/dna_musa_206.html)
+[dna_musa_207.html](https://github.com/user-attachments/files/36270762/dna_musa_207.html)
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1299,7 +1299,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DP-FLEXORA</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DQ-CONFERE-TREINO</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2269,7 +2269,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DP-FLEXORA';
+const VERSAO_APP = '2026-12-12-DQ-CONFERE-TREINO';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -13275,6 +13275,22 @@ function resetarPiramideParaAutomatica(nomeAluna){
   return aplicarEdicaoEregenerarTreino(nomeAluna);
 }
 
+// 12/12: o que vem da anamnese já entra na prescrição; o Personal só ajusta se precisar.
+// Superiores: o primeiro grupo de cima que aparece na pirâmide dela (costas, peito, ombro, bíceps, tríceps ou braço).
+function superioresDaPiramide(piramideTexto){
+  const t = semAcentoMinusculo(piramideTexto || '');
+  const mapa = [['costa', 'Costas'], ['dorsa', 'Costas'], ['peit', 'Peito'], ['ombr', 'Ombros'], ['bicep', 'Bíceps'], ['tricep', 'Tríceps'], ['tricr', 'Tríceps'], ['brac', 'Tríceps']];
+  let melhor = null;
+  mapa.forEach(function(m){ const re = new RegExp('(^|[^a-z])' + m[0]); const r = re.exec(t); if(r && (!melhor || r.index < melhor.pos)) melhor = { pos: r.index, grupo: m[1] }; });
+  return melhor ? melhor.grupo : null;
+}
+function enfaseSuperioresEfetiva(a){ return (a && a.enfaseSuperioresManual) || superioresDaPiramide(a && a.piramide) || null; }
+// Onde treina: a escolha do Personal; sem escolha, o que ela respondeu na anamnese ("em casa" = Casa)
+function ambienteTreinoEfetivo(a){
+  if(a && (a.ambienteTreino === 'Casa' || a.ambienteTreino === 'Academia')) return a.ambienteTreino;
+  const t = semAcentoMinusculo((a && a.academia) || '');
+  return /\bcasa\b/.test(t) && !/academia/.test(t) ? 'Casa' : 'Academia';
+}
 function extrairEnfaseSecundaria(piramideTexto){
   const upper = (piramideTexto || '').toUpperCase();
   const mapaKeywords = [
@@ -13365,7 +13381,7 @@ function construirPerfilAluna(a){
     // pra facilitar ela voltar a conseguir cumprir — além da própria estratégia já ter caído pra "Manutenção"
     estrategiaVolumeMultiplicador: estrategia.volumeMultiplicador * (1 + progressaoManual * 0.08) * (detectarRiscoAbandonoPorConstancia(a.nome) ? 0.85 : 1),
     riscoAbandonoPorConstancia: detectarRiscoAbandonoPorConstancia(a.nome),
-    ambienteTreino: a.ambienteTreino === 'Casa' ? 'Casa' : 'Academia',
+    ambienteTreino: ambienteTreinoEfetivo(a),
     // Regra da metodologia: dor no joelho relatada (confirmada ou só no texto de restrições) tira pliométrico do treino
     evitarPliometrico: a.regiaoQueixa === 'Joelho' || (a.restricoes && a.restricoes.toLowerCase().indexOf('joelho') !== -1),
     // Prioridade de SUPERIORES — campo próprio e independente da pirâmide de baixo (enfase/secundario
@@ -13374,7 +13390,7 @@ function construirPerfilAluna(a){
     // baixo só pra dar esse reforço em Superiores (a Inferiores ignorava, caindo pra Glúteo sozinha).
     // Se a aluna já estava assim e ninguém escolheu nada no campo novo ainda, herda esse valor antigo,
     // pra não perder o reforço que já estava configurado.
-    enfaseSuperiores: a.enfaseSuperioresManual || (['Costas','Peito'].indexOf(enfase) !== -1 ? enfase : null)
+    enfaseSuperiores: enfaseSuperioresEfetiva(a) || (['Costas','Peito'].indexOf(enfase) !== -1 ? enfase : null)
   };
 }
 
@@ -13884,7 +13900,7 @@ function aplicarPerfilDoBancoNaAluna(a, row){
 
   // colunas do perfil (regra de sempre: só adota valor preenchido)
   ['nivel','freq','telefone','objetivo','restricoes','academia','idade'].forEach(function(campo){
-    const valorBanco = row[campo];
+    const valorBanco = campo === 'freq' && row[campo] ? normalizarTextoFrequencia(row[campo]) : row[campo];
     if(valorBanco == null || valorBanco === '') return;
     if(base && normalizarParaComparar(montarColunasDaAluna(a)[campo]) !== base.colunas[campo]){ pendentes['colunas.' + campo] = true; return; }
     if(a[campo] !== valorBanco){ a[campo] = valorBanco; mudou = true; }
@@ -17970,6 +17986,43 @@ function htmlSugestaoTabataDaFicha(a){
       '</div>'
     ) : '');
 }
+// 12/12: confere o treino atual contra o nível e os dias da ficha (o mesmo que o motor usa). Só avisa, não muda nada.
+const TETO_SERIES_POR_NIVEL = { 'Iniciante': 3, 'Intermediário': 4, 'Avançado': 5 };
+function conferirTreinoDaAluna(a){
+  const avisos = [];
+  const dias = ((a && a.treinoAtual && a.treinoAtual.dias) || []).filter(function(d){ return d && !d.descanso && (d.ex || []).length; });
+  if(!dias.length) return avisos;
+  const nivel = ORDEM_NIVEIS.indexOf(a.nivel) !== -1 ? a.nivel : null;
+  const freq = frequenciaDaAluna(a);
+  if(freq && dias.length !== freq) avisos.push('A ficha diz ' + freq + 'x por semana, mas o treino tem ' + dias.length + (dias.length === 1 ? ' dia.' : ' dias.'));
+  const foraDoNivel = {}, acimaDoTeto = {};
+  dias.forEach(function(d){
+    const nomes = [];
+    (d.ex || []).forEach(function(l){
+      const partes = String(l).split('|||').filter(function(x){ return x && !/^(Bi-set|Tri-set)$/i.test(x.trim()); });
+      partes.forEach(function(pt){
+        const nome = pt.split(' · ')[0].trim(), mm = (pt.split(' · ')[1] || '').match(/^(\d+)x/);
+        nomes.push(nome);
+        const e = buscarExercicioNoBanco(nome);
+        if(nivel && e && !nivelPermiteExercicio(nivel, e)) foraDoNivel[capitalizarNomeExercicio(nome)] = e.nivelMinimo;
+        if(nivel && mm && parseInt(mm[1], 10) > TETO_SERIES_POR_NIVEL[nivel]) acimaDoTeto[capitalizarNomeExercicio(nome) + ' (' + mm[1] + ' séries)'] = true;
+      });
+    });
+    if((d.ex || []).length > 7) avisos.push(d.n + ': ' + d.ex.length + ' exercícios (o máximo é 7).');
+  });
+  const fn = Object.keys(foraDoNivel);
+  if(fn.length) avisos.push('Não liberados pra ' + nivel + ': ' + fn.map(function(n){ return n + ' (a partir de ' + foraDoNivel[n] + ')'; }).join(', ') + '.');
+  const at = Object.keys(acimaDoTeto);
+  if(at.length) avisos.push('Acima do teto de ' + TETO_SERIES_POR_NIVEL[nivel] + ' séries pra ' + nivel + ': ' + at.join(', ') + '.');
+  return avisos;
+}
+function htmlConferenciaDoTreino(a){
+  const avisos = conferirTreinoDaAluna(a);
+  if(!avisos.length) return '';
+  return '<div class="info-box" style="border-color:rgba(226,163,61,0.6);margin-bottom:12px;"><p class="lbl" style="color:#E2A33D;margin-bottom:6px;">O treino não bate com a ficha dela</p>' +
+    avisos.map(function(t){ return '<p class="txt" style="font-size:12.5px;margin:0 0 4px;">• ' + escaparHtmlFicha(t) + '</p>'; }).join('') +
+    '<p class="txt" style="font-size:11.5px;color:var(--text-faint);margin:6px 0 0;">Se o nível ou os dias da ficha estão errados, corrige em "Ajustes da prescrição". Se é o treino, ajusta ou progride.</p></div>';
+}
 // Aba Treino (24/11): a semana inteira lado a lado no computador, com a última carga de cada exercício
 function htmlSemanaLadoALado(a){
   const dias = ((a.treinoAtual || {}).dias || []).filter(function(d){ return d && !d.descanso && (d.ex || []).length; });
@@ -17978,7 +18031,7 @@ function htmlSemanaLadoALado(a){
   const info = a.treinoAtual.fase ? escaparHtmlFicha(a.treinoAtual.fase) : '';
   const desde = a.dataFicouVerde ? 'desde ' + dataBR(dataLocalISO(new Date(a.dataFicouVerde))) : '';
   const ultProg = a.ultimaProgressao && a.ultimaProgressao.em ? 'última progressão ' + dataBR(dataLocalISO(new Date(a.ultimaProgressao.em))) : '';
-  return '<p class="section-label" style="margin-top:4px;">Treino atual' + ([info, desde, ultProg].filter(Boolean).length ? ' · ' + [info, desde, ultProg].filter(Boolean).join(' · ') : '') + '</p>' +
+  return htmlConferenciaDoTreino(a) + '<p class="section-label" style="margin-top:4px;">Treino atual' + ([info, desde, ultProg].filter(Boolean).length ? ' · ' + [info, desde, ultProg].filter(Boolean).join(' · ') : '') + '</p>' +
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' + dias.map(function(d){
       return '<div class="info-box" style="margin:0;padding:10px 12px;"><p style="font-size:13px;font-weight:700;margin:0 0 6px;">' + escaparHtmlFicha(d.n) + '<small style="display:block;font-weight:400;color:var(--text-faint);">' + escaparHtmlFicha(d.foco || '') + '</small></p>' +
         (d.ex || []).map(function(l, i){
@@ -18502,15 +18555,15 @@ function openAlunaDetail(i){
       '<div class="stat-card"><p class="stat-label">Nível</p>' +
         '<select class="form-select" style="font-size:13px;padding:6px;margin-top:4px;" onchange="editarNivelAluna(\'' + a.nome.replace(/'/g,"\\'") + '\',this.value)">' +
           ['Iniciante','Intermediário','Avançado'].map(function(n){ return '<option value="' + n + '"' + (a.nivel === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') +
-        '</select></div>' +
+        '</select>' + (function(){ const nv = nivelDaAluna(a); return '<p style="font-size:10px;color:' + (nv.origem === 'voce' ? 'var(--gold-soft)' : 'var(--text-faint)') + ';margin-top:4px;">' + (nv.origem === 'voce' ? 'Escolhido por você' : (nv.origem === 'anamnese' ? 'Vindo da anamnese' : (nv.origem === 'cadastro' ? 'Do cadastro' : 'Confirme o nível'))) + '</p>'; })() + '</div>' +
       '<div class="stat-card"><p class="stat-label">Frequência desejada</p>' +
         '<select class="form-select" style="font-size:13px;padding:6px;margin-top:4px;" onchange="editarFrequenciaAluna(\'' + a.nome.replace(/'/g,"\\'") + '\',this.value)">' +
-          ['2x por semana','3x por semana','4x por semana','5x por semana','6x por semana'].map(function(f){ return '<option value="' + f + '"' + (a.freq === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') +
-        '</select></div>' +
+          ['2x por semana','3x por semana','4x por semana','5x por semana','6x por semana'].map(function(f){ return '<option value="' + f + '"' + (frequenciaDaAluna(a) === parseInt(f, 10) ? ' selected' : '') + '>' + f + '</option>'; }).join('') +
+        '</select><p style="font-size:10px;color:var(--text-faint);margin-top:4px;">' + (a.dataAnamnese ? 'Vindo da anamnese' : 'Do cadastro') + '</p></div>' +
       '<div class="stat-card"><p class="stat-label">Treina em</p>' +
         '<select class="form-select" style="font-size:13px;padding:6px;margin-top:4px;" onchange="editarAmbienteTreinoAluna(\'' + a.nome.replace(/'/g,"\\'") + '\',this.value)">' +
-          ['Academia','Casa'].map(function(amb){ return '<option value="' + amb + '"' + ((a.ambienteTreino || 'Academia') === amb ? ' selected' : '') + '>' + amb + '</option>'; }).join('') +
-        '</select></div>' +
+          ['Academia','Casa'].map(function(amb){ return '<option value="' + amb + '"' + (ambienteTreinoEfetivo(a) === amb ? ' selected' : '') + '>' + amb + '</option>'; }).join('') +
+        '</select><p style="font-size:10px;color:var(--text-faint);margin-top:4px;">' + (a.ambienteTreino ? 'Escolhido por você' : 'Vindo da anamnese') + '</p></div>' +
       '<div class="stat-card"><p class="stat-label">Prioridade (pirâmide)</p>' +
         '<select class="form-select" style="font-size:12px;padding:6px;margin-top:4px;" onchange="editarPiramideManual(\'' + a.nome.replace(/'/g,"\\'") + '\',\'enfase\',this.value)">' +
           ['Glúteo','Quadríceps','Posterior','Costas','Peito','Full Body'].map(function(g){ return '<option value="' + g + '"' + (obterEnfaseSecundariaEfetiva(a).enfase === g ? ' selected' : '') + '>' + g + ' (ênfase)</option>'; }).join('') +
@@ -18522,7 +18575,7 @@ function openAlunaDetail(i){
       '</div>' +
       '<div class="stat-card"><p class="stat-label">Prioridade de Superiores</p>' +
         '<select class="form-select" style="font-size:12px;padding:6px;margin-top:4px;" onchange="editarEnfaseSuperioresAluna(\'' + a.nome.replace(/'/g,"\\'") + '\',this.value)">' +
-          '<option value="">Automático (revezam Ombro/Peito e Bíceps/Tríceps)</option>' +
+          '<option value="">' + (superioresDaPiramide(a.piramide) ? 'Automático pela anamnese: ' + superioresDaPiramide(a.piramide) : 'Automático (revezam Ombro/Peito e Bíceps/Tríceps)') + '</option>' +
           ['Costas','Peito','Ombros','Bíceps','Tríceps'].map(function(g){ return '<option value="' + g + '"' + ((a.enfaseSuperioresManual || '') === g ? ' selected' : '') + '>' + g + ' (ênfase)</option>'; }).join('') +
         '</select>' +
         '<p style="font-size:10px;color:var(--text-faint);margin-top:4px;">Independente da pirâmide de baixo: pode ter ênfase embaixo E em cima ao mesmo tempo</p>' +
@@ -19688,7 +19741,7 @@ async function sincronizarListaAlunasDoSupabase(){
         email: row.email,
         telefone: row.telefone || '',
         nivel: row.nivel || 'Iniciante',
-        freq: row.freq || '3x por semana',
+        freq: normalizarTextoFrequencia(row.freq || '3x por semana'),
         piramide: row.piramide || '',
         objetivo: row.objetivo || '',
         restricoes: row.restricoes || 'Nenhuma relatada',
@@ -21968,7 +22021,7 @@ async function loginAluna(){
         email: alunaRow.email,
         telefone: alunaRow.telefone || '',
         nivel: alunaRow.nivel || 'Iniciante',
-        freq: alunaRow.freq || '3x por semana',
+        freq: normalizarTextoFrequencia(alunaRow.freq || '3x por semana'),
         piramide: alunaRow.piramide || '',
         objetivo: alunaRow.objetivo || '',
         restricoes: alunaRow.restricoes || 'Nenhuma relatada',
@@ -24423,6 +24476,13 @@ function htmlTrilhasAssinatura(aberta){
 // ===== 09/12: varredura da árvore. Cada aluna ativa e a trilha onde ela se encaixa, pra você conferir =====
 // Só leitura: nada muda no treino de ninguém. Você marca Correto, Errado ou Talvez (fica salvo na ficha dela)
 // e pode copiar a lista inteira com as respostas.
+// 12/12: a anamnese gravava a resposta inteira + "x por semana" ("5 diasx por semana"). Fica só o número.
+function normalizarTextoFrequencia(t){
+  const s = String(t == null ? '' : t);
+  const m = s.match(/(\d+)/);
+  const n = m ? parseInt(m[1], 10) : NaN;
+  return n >= 1 && n <= 7 ? n + 'x por semana' : s;
+}
 function frequenciaDaAluna(a){ const m = String((a && a.freq) || '').match(/\d+/); const n = m ? parseInt(m[0], 10) : NaN; return n >= 1 && n <= 7 ? n : null; }
 function encaixeNaArvore(a){
   const nv = nivelDaAluna(a), r = ramoDaArvoreDaAluna(a), avisos = [];
@@ -24460,7 +24520,8 @@ function textoDaVarredura(lista){
   return lista.map(function(a){
     const e = encaixeNaArvore(a), v = a.varreduraArvore;
     return a.nome + ' · ' + e.bloco + ' (' + NOME_RAMO_CURTO[e.ramo.ramo] + (e.ramo.multiarticulares ? ' com multiarticulares' : '') + ') · ' + e.ramo.motivo +
-      (e.avisos.length ? ' · ' + e.avisos.join(', ') : '') + ' · ' + (v ? v.resposta.toUpperCase() : 'sem resposta');
+      (e.avisos.length ? ' · ' + e.avisos.join(', ') : '') + ' · ' + (v ? v.resposta.toUpperCase() : 'sem resposta') +
+      (function(){ const t = conferirTreinoDaAluna(a); return t.length ? ' · TREINO ATUAL NÃO BATE: ' + t.join(' ') : ''; })();
   }).join('\n');
 }
 function copiarVarredura(){
@@ -24586,6 +24647,7 @@ function htmlVarreduraArvore(){
       '<small style="display:block;color:var(--text-faint);">' + escaparHtmlFicha((e.nivel || 'nível?') + ' · ' + e.dias + 'x · pirâmide: ' + (String(a.piramide || 'sem pirâmide').slice(0, 60))) + '</small></span>' +
       '<span style="text-align:right;"><b style="color:var(--gold-soft,#F0CF8E);">' + e.bloco + '</b><small style="display:block;">' + NOME_RAMO_CURTO[e.ramo.ramo] + (e.ramo.multiarticulares ? ' com multiarticulares' : '') + (e.ramo.manual ? ' (escolhido por você)' : '') + '</small></span></div>' +
       '<p class="txt" style="font-size:12px;margin:4px 0 0;">' + escaparHtmlFicha(e.ramo.motivo) + (e.avisos.length ? ' · <span style="color:#E2A33D;">' + escaparHtmlFicha(e.avisos.join(', ')) + '</span>' : '') + (mudou ? ' · <span style="color:#E2A33D;">mudou desde a tua resposta (era ' + escaparHtmlFicha(v.trilha) + ')</span>' : '') + '</p>' +
+      (function(){ const t = conferirTreinoDaAluna(a); return t.length ? '<p class="txt" style="font-size:12px;margin:4px 0 0;color:#E2A33D;">Treino atual não bate com a ficha: ' + escaparHtmlFicha(t.join(' ')) + '</p>' : ''; })() +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' + RESPOSTAS_VARREDURA.map(function(r){
         const on = v && v.resposta === r[0];
         return '<span class="chip' + (on ? ' active' : '') + '" style="' + (on ? '' : 'color:' + r[2] + ';') + '" onclick="marcarVarredura(' + nomeJs + ', \'' + (on ? '' : r[0]) + '\')">' + r[1] + '</span>';
@@ -25806,7 +25868,7 @@ async function restaurarSessaoAtiva(){
       if(!alunaLocal && alunaRow){
         alunaLocal = {
           nome: alunaRow.nome, email: alunaRow.email, telefone: alunaRow.telefone || '',
-          nivel: alunaRow.nivel || 'Iniciante', freq: alunaRow.freq || '3x por semana',
+          nivel: alunaRow.nivel || 'Iniciante', freq: normalizarTextoFrequencia(alunaRow.freq || '3x por semana'),
           piramide: alunaRow.piramide || '', objetivo: alunaRow.objetivo || '',
           restricoes: alunaRow.restricoes || 'Nenhuma relatada', academia: alunaRow.academia || '',
           idade: alunaRow.idade || null, dataAnamnese: alunaRow.data_anamnese || null,
