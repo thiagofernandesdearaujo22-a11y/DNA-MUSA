@@ -1059,6 +1059,10 @@
   .ex-txt{display:flex;flex-direction:column;gap:3px;min-width:0;}
   .ex-txt > span{font-size:13.5px;color:var(--text);}
   .ex-prescricao{font-size:11.5px;color:var(--text-faint);}
+  .ex-opcoes{width:58px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;border-left:1px solid var(--border);background:rgba(221,182,115,0.05);}
+  .ex-opcoes-ic{width:30px;height:30px;border-radius:50%;background:rgba(221,182,115,0.16);color:var(--gold-soft);display:flex;align-items:center;justify-content:center;font-size:16px;}
+  .ex-opcoes-txt{font-size:9.5px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:var(--gold-soft);}
+  .ex-opcoes:active .ex-opcoes-ic{background:rgba(221,182,115,0.3);}
   .ex-play{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--gold);display:flex;align-items:center;justify-content:center;color:var(--gold-soft);font-size:13px;flex-shrink:0;margin-left:10px;cursor:pointer;}
   .tag.tag-metodo{background:linear-gradient(180deg,#F0CF8E,#C99A52);color:#1E1608;cursor:pointer;}
   .dica-lista-treino{text-align:center;font-size:11.5px;color:var(--text-faint);margin:10px 0 0;}
@@ -1172,6 +1176,9 @@
   .sheet-nota{flex:1;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--card-2);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text-dim);cursor:pointer;}
   .sheet-nota.on{background:linear-gradient(180deg,#F0CF8E,#C99A52);color:#1E1608;border-color:transparent;}
   .sheet-botoes{display:flex;gap:10px;}
+  .aviso-video-lista{margin:0 0 12px;padding:10px 14px 10px 30px;border:1px solid var(--border);border-radius:14px;background:rgba(221,182,115,0.05);}
+  .aviso-video-lista li{font-size:13.5px;color:var(--text);margin:3px 0;}
+  .aviso-video-lista li::marker{color:var(--gold-soft);}
   .sheet-botoes button{margin:0;flex:1;}
   .sheet-botoes .btn-gold{flex:1.5;}
   /* ===== Controle de grupos do WhatsApp (Personal) ===== */
@@ -1287,7 +1294,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-09-DJ-VARREDURA-ARVORE</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-10-DK-VIDEO-NO-INICIO</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2257,7 +2264,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-09-DJ-VARREDURA-ARVORE';
+const VERSAO_APP = '2026-12-10-DK-VIDEO-NO-INICIO';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -24624,11 +24631,8 @@ const PASSOS_TOUR = [
     texto: 'Ao confirmar, o exercício fica travado e o sistema já mostra a carga sugerida pra próxima semana. Na semana seguinte, essa sugestão (aumentar, manter ou reduzir a carga) aparece aqui dentro, junto com o que você fez da última vez. Errou a carga ou as repetições? Toque em "Editar" ao lado do aviso de salvo e corrija.',
     textoCentro: 'Ao tocar em Confirmar, o exercício fica travado e o sistema já mostra a carga sugerida pra próxima semana. Na semana seguinte, essa sugestão (aumentar, manter ou reduzir a carga) aparece dentro do exercício, junto com o que você fez da última vez. Errou a carga ou as repetições? Toque em "Editar" ao lado do aviso de salvo e corrija.' },
   { parte: 3, preparar: tourIrParaTreino, seletor: '[title="Ver opções parecidas"]', titulo: 'Opções parecidas',
-    texto: 'Essa barrinha dourada no canto de cada exercício mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.',
-    textoCentro: 'Na lateral de cada exercício tem uma barrinha dourada que mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.' },
-  { parte: 3, preparar: tourExpandirExercicio, seletor: tourDentroDoExpandido('[onclick^="mostrarAlternativaEmergencia("]'), titulo: 'Equipamento ocupado',
-    texto: 'Se o equipamento estiver ocupado, toque em "Ver alternativa". O app mostra uma opção, geralmente com halteres, pra você não perder o exercício.',
-    textoCentro: 'Se o equipamento estiver ocupado, dentro do exercício tem o link "Ver alternativa". O app mostra uma opção, geralmente com halteres, pra você não perder o exercício.' },
+    texto: 'Esse botão "Opções", no canto de cada exercício, mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.',
+    textoCentro: 'No canto de cada exercício tem o botão "Opções", que mostra opções parecidas da mesma região, com vídeo. É só pra referência: o seu treino oficial continua o mesmo até o seu personal ajustar.' },
   { parte: 3, preparar: tourIrParaTreino, seletor: '#btn-registrar-treino-dia', titulo: 'Registrar o treino',
     texto: 'Quando terminar, toque em "Registrar treino de hoje". É ele que conta o dia como feito: alimenta a sua constância e o seu DNA Score, e deixa seu personal acompanhar. Você não precisa anotar a carga pra registrar, mas anotar é o que gera a sugestão de progressão. Se você confirmar 3 exercícios, o treino já é registrado sozinho. Se registrar sem querer, no mesmo dia aparece "Registrei sem querer. Desfazer" logo abaixo do botão.',
     textoCentro: 'Quando terminar, toque em "Registrar treino de hoje", no fim do treino. É ele que conta o dia como feito: alimenta a sua constância e o seu DNA Score, e deixa seu personal acompanhar. Você não precisa anotar a carga pra registrar, mas anotar é o que gera a sugestão de progressão. Se você confirmar 3 exercícios, o treino já é registrado sozinho. Se registrar sem querer, no mesmo dia aparece "Registrei sem querer. Desfazer" logo abaixo do botão.' },
@@ -26421,8 +26425,59 @@ function aplicarIdentidadeVisual(nome){
 }
 aplicarIdentidadeVisual(NOME_ALUNA_LOGADA);
 
+// 10/12: exercícios do treino aberto que pedem vídeo de técnica (mesma regra de antes: iniciante até o personal
+// aprovar; intermediária/avançada a cada 2 semanas se nunca foi conferido). Os que já estão "pendente" não entram.
+function exerciciosQuePedemVideoHoje(){
+  if(sessaoTipo !== 'aluna' || detailDiaAtual == null || typeof dias === 'undefined') return [];
+  const d = dias[detailDiaAtual];
+  const a = alunasPersonal.find(function(x){ return x.nome === NOME_ALUNA_LOGADA; });
+  if(!d || d.descanso || d.tabata || !a) return [];
+  const prog = getProgressoAluna(NOME_ALUNA_LOGADA);
+  const semanaPar = prog ? (prog.semana % 2 === 0) : false;
+  const nomes = [];
+  (d.ex || []).forEach(function(linha){
+    String(linha).split('|||').forEach(function(parte){
+      const nome = String(parte).split(' · ')[0].trim();
+      if(!nome || /^(Bi-set|Tri-set|Giant set|Circuito)$/i.test(nome) || nomes.indexOf(nome) !== -1) return;
+      if(a.tecnicaAprovada && a.tecnicaAprovada[nome] === 'pendente') return;
+      const precisa = precisaAprovacaoTecnica(a, nome);
+      if(precisa === true || (precisa === 'periodica' && semanaPar)) nomes.push(nome);
+    });
+  });
+  return nomes;
+}
+function abrirAvisoVideoDoTreino(nomes){
+  const velha = document.getElementById('janela-aviso-video');
+  if(velha) velha.remove();
+  const janela = document.createElement('div');
+  janela.id = 'janela-aviso-video';
+  janela.className = 'sheet-fundo';
+  janela.innerHTML = '<div class="sheet" data-tipo="video"><span class="sheet-alca"></span><p class="sheet-lbl">Antes de começar</p>' +
+    '<p class="sheet-tit">Grava um vídeo do treino de hoje e manda pro teu personal.</p>' +
+    '<p class="txt" style="font-size:13px;margin:0 0 8px;">É pra conferir a tua técnica. Pode ser uma série de cada um, filmando de lado e pegando o corpo inteiro:</p>' +
+    '<ul class="aviso-video-lista">' + nomes.map(function(n){ return '<li>' + escaparHtmlFicha(capitalizarNomeExercicio(n)) + '</li>'; }).join('') + '</ul>' +
+    '<button class="btn-gold" style="width:100%;margin-top:6px;" onclick="confirmarAvisoVideoDoTreino()">Ok, entendi</button></div>';
+  document.body.appendChild(janela);
+}
+function confirmarAvisoVideoDoTreino(){
+  const nomes = exerciciosQuePedemVideoHoje();
+  const a = alunasPersonal.find(function(x){ return x.nome === NOME_ALUNA_LOGADA; });
+  if(a && nomes.length){
+    if(!a.tecnicaAprovada) a.tecnicaAprovada = {};
+    nomes.forEach(function(n){ a.tecnicaAprovada[n] = 'pendente'; }); // o personal vê na ficha e aprova quando receber o vídeo
+    salvarPerfilAlunaNoSupabase(a.nome);
+  }
+  const j = document.getElementById('janela-aviso-video');
+  if(j) j.remove();
+  if(!cronometroRodando) alternarCronometro();
+}
+
 function alternarCronometro(){
   const btn = document.getElementById('cronometro-btn');
+  if(!cronometroRodando && cronometroSegundos === 0){
+    const pedemVideo = exerciciosQuePedemVideoHoje();
+    if(pedemVideo.length){ abrirAvisoVideoDoTreino(pedemVideo); return; }
+  }
   if(!cronometroRodando){
     cronometroRodando = true;
     btn.textContent = 'Pausar';
@@ -30305,18 +30360,8 @@ if(type === 'central'){
           ? '<div class="video-block" style="margin-bottom:8px;"><iframe src="' + embedVideo + '" title="' + nomeEx + '" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>'
           : '';
 
-        const precisaTecnica = precisaAprovacaoTecnica(alunaAtual, nomeEx);
-        const semanaPar = prog ? (prog.semana % 2 === 0) : false;
-        const mostrarAvisoTecnica = precisaTecnica === true || (precisaTecnica === 'periodica' && semanaPar);
-        let avisoTecnica = '';
-        if(mostrarAvisoTecnica){
-          const jaSolicitado = alunaAtual.tecnicaAprovada && alunaAtual.tecnicaAprovada[nomeEx] === 'pendente';
-          avisoTecnica = jaSolicitado
-            ? '<p style="font-size:11px;color:var(--gold-soft);margin:2px 0 8px;">📹 Vídeo enviado, aguardando seu personal analisar.</p>'
-            : '<p style="font-size:11px;color:var(--gold-soft);margin:2px 0 8px;cursor:pointer;" onclick="pedirVideoTecnicaAluna(\'' + nomeEx.replace(/'/g,"\\'") + '\')">📹 Grave um vídeo desse exercício e envie pro seu personal analisar a técnica</p>';
-        }
-
-        const alternativaHtml = '<p style="font-size:11px;color:var(--text-faint);margin:2px 0 8px;cursor:pointer;" onclick="mostrarAlternativaEmergencia(' + j + ',\'' + nomeEx.replace(/'/g,"\\'") + '\')">Equipamento ocupado? Ver alternativa</p><div id="alt-emergencia-' + j + '" style="display:none;margin-bottom:8px;"></div>';
+        // 10/12: o pedido de vídeo saiu de dentro de cada exercício (agora é um aviso só, ao iniciar o treino)
+        // e o "Equipamento ocupado? Ver alternativa" foi removido.
 
         const metodoDoExercicio = d.metodos && d.metodos[j];
         // Combos (Bi-set/Tri-set) guardam um objeto {tipo, parceiros}, os outros métodos continuam
@@ -30347,8 +30392,6 @@ if(type === 'central'){
         const conteudoExpandido = cardRecado + playerVideo +
           cardMetodo +
           (descanso ? pillsSeries : '') +
-          avisoTecnica +
-          alternativaHtml +
           notaSemanaAnterior +
           htmlBlocoConfirmarExercicio(j, nomeEx, prog);
 
@@ -30364,8 +30407,8 @@ if(type === 'central'){
                 '</span><small class="ex-prescricao">' + escaparHtmlFicha(textoPrescricaoDoExercicio(partes[1], descanso)) + '</small></span></span>' +
               '<span class="ex-play" title="Ver o vídeo" onclick="abrirVideoApenasExercicio(\'' + nomeEx.replace(/'/g,"\\'") + '\', event)"><i class="ti ti-player-play-filled"></i></span>' +
             '</div>' +
-            '<div style="width:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--card-2);" title="Ver opções parecidas" onclick="event.stopPropagation();alternarSubstituicoesInline(' + j + ',\'' + nomeEx.replace(/'/g,"\\'") + '\')">' +
-              '<div style="width:3px;height:24px;border-radius:2px;background:var(--gold-soft);"></div>' +
+            '<div class="ex-opcoes" title="Ver opções parecidas" onclick="event.stopPropagation();alternarSubstituicoesInline(' + j + ',\'' + nomeEx.replace(/'/g,"\\'") + '\')">' +
+              '<span class="ex-opcoes-ic"><i class="ti ti-arrows-exchange"></i></span><span class="ex-opcoes-txt">Opções</span>' +
             '</div>' +
           '</div>' +
           '<div id="subs-inline-' + j + '" style="display:none;padding:0 12px;"></div>' +
