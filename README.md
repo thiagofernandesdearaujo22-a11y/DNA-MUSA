@@ -1,4 +1,4 @@
-[dna_musa_205.html](https://github.com/user-attachments/files/36270029/dna_musa_205.html)
+[dna_musa_206.html](https://github.com/user-attachments/files/36270257/dna_musa_206.html)
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1299,7 +1299,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DN-AUDITORIA</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DO-ARVORE-RANKING</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2269,7 +2269,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DN-AUDITORIA';
+const VERSAO_APP = '2026-12-12-DO-ARVORE-RANKING';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -13636,6 +13636,9 @@ function montarDadosExtrasDaAluna(a){
   return {
     estagioFunilManual: a.estagioFunilManual || null,
     statusPlanoManual: a.statusPlanoManual || null,
+    trilhaAssinatura: a.trilhaAssinatura || null,
+    pontosRankingPublico: a.pontosRankingPublico != null ? a.pontosRankingPublico : null, // 12/12: antes não era salvo, por isso o ranking só mostrava ela mesma
+    pontosRankingEm: a.pontosRankingEm || null, // 12/12: bloco da árvore da assinante (Protocolo Musa R$ 49,90) e desde quando
     patologiaConfirmada: a.patologiaConfirmada || null,
     duvidasSinalizadas: a.duvidasSinalizadas || [],
     diasNoProgramaFunil: a.diasNoProgramaFunil || null,
@@ -20476,7 +20479,7 @@ function renderExerciciosLista(){
   itens.sort(function(x, y){ return x.nome.localeCompare(y.nome, 'pt-BR'); });
 
   if(itens.length === 0){
-    list.innerHTML = '<div class="info-box"><p class="txt">Nenhum exercício encontrado' + (termoBuscaExercicios.trim() ? ' com esse nome' : ' aqui ainda') + '.</p></div>';
+    list.innerHTML = '<div class="info-box"><p class="txt">Nenhum exercício encontrado' + (termoBuscaExercicios.trim() ? ' com esse nome' : ' aqui ainda') + '.</p></div>' + htmlExcluidosDaBusca(termoBuscaExercicios);
     document.getElementById('ex-paginacao').innerHTML = '';
     return;
   }
@@ -20568,6 +20571,9 @@ function renderExerciciosLista(){
       pagArea.appendChild(btnPag);
     }
   }
+  // 12/12: na busca, os excluídos com esse nome aparecem embaixo, com Restaurar
+  const excl = htmlExcluidosDaBusca(termoBuscaExercicios);
+  if(excl) list.insertAdjacentHTML('beforeend', excl);
 }
 
 function playExercicioVideo(nome){
@@ -20616,9 +20622,9 @@ function confirmarEdicaoExercicio(nome){
 }
 
 async function excluirEVoltarParaLista(nome){
-  if(!confirm('Excluir "' + nome + '" do banco de exercícios? Isso não pode ser desfeito, e vale pra sempre (mesmo depois de atualizar a página).')) return;
+  if(!confirm('Excluir "' + nome + '" do banco de exercícios? Se mudar de ideia, busca o nome dele no banco e toca em Restaurar.')) return;
   const idx = exerciciosBanco.findIndex(function(e){ return e.nome === nome; });
-  if(idx !== -1) exerciciosBanco.splice(idx, 1);
+  if(idx !== -1){ exerciciosExcluidos[nome] = { ex: exerciciosBanco[idx], em: new Date().toISOString() }; exerciciosBanco.splice(idx, 1); }
   await salvarCatalogoPersonal('exercicio_excluido', nome, { nome: nome });
   fecharVideoExercicio();
   renderExerciciosLista();
@@ -20858,10 +20864,32 @@ function playConteudoMetodo(nome){
     '<p class="page-sub">' + c.desc + '</p>';
 }
 
+// 12/12: exercícios excluídos ficam guardados aqui e dá pra restaurar (antes a exclusão era pra sempre)
+const exerciciosExcluidos = {}; // nome -> { ex, em }
+function htmlExcluidosDaBusca(termo){
+  const t = String(termo || '').trim().toUpperCase();
+  if(!t) return '';
+  const nomes = Object.keys(exerciciosExcluidos).filter(function(n){ return n.toUpperCase().indexOf(t) !== -1; }).sort();
+  if(!nomes.length) return '';
+  return '<div class="info-box" style="margin-top:10px;"><p class="lbl" style="margin-bottom:6px;">Excluídos com esse nome</p>' + nomes.map(function(n){
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border);"><span style="font-size:13px;">' + escaparHtmlFicha(capitalizarNomeExercicio(n)) + '</span>' +
+      '<button class="pg-b" onclick="restaurarExercicioExcluido(' + JSON.stringify(n).replace(/"/g, '&quot;') + ')">Restaurar</button></div>';
+  }).join('') + '</div>';
+}
+async function restaurarExercicioExcluido(nome){
+  const x = exerciciosExcluidos[nome];
+  if(!x) return false;
+  if(!exerciciosBanco.some(function(e){ return e.nome === nome; })) exerciciosBanco.push(x.ex);
+  delete exerciciosExcluidos[nome];
+  await salvarCatalogoPersonal('exercicio_restaurado', nome, { nome: nome, em: new Date().toISOString() });
+  try { renderExerciciosLista(); } catch(e){}
+  try { mostrarConfirmacaoSalvamento(true, '"' + capitalizarNomeExercicio(nome) + '" voltou pro banco, com o vídeo.'); } catch(e){}
+  return true;
+}
 async function excluirExercicioBanco(nome){
-  if(!confirm('Excluir "' + nome + '" do banco de exercícios? Isso não pode ser desfeito, e vale pra sempre (mesmo depois de atualizar a página).')) return;
+  if(!confirm('Excluir "' + nome + '" do banco de exercícios? Se mudar de ideia, busca o nome dele no banco e toca em Restaurar.')) return;
   const idx = exerciciosBanco.findIndex(function(e){ return e.nome === nome; });
-  if(idx !== -1) exerciciosBanco.splice(idx, 1);
+  if(idx !== -1){ exerciciosExcluidos[nome] = { ex: exerciciosBanco[idx], em: new Date().toISOString() }; exerciciosBanco.splice(idx, 1); }
   renderExerciciosLista();
   await salvarCatalogoPersonal('exercicio_excluido', nome, { nome: nome });
 }
@@ -20984,10 +21012,14 @@ async function carregarCatalogoPersonal(forcar){
 
     try { if(sessaoTipo === 'personal') entregarTreinosSeca21QueFaltam(); } catch(e){} // modelo do SECA 21 chegou: entrega pra quem ainda não tinha
     // Processa exclusões por último, pra garantir que remove mesmo que algo tenha tentado re-adicionar antes
+    // 12/12: exercício restaurado depois da exclusão volta (vale o que foi feito por último)
+    const restauradoEm = {};
+    linhas.forEach(function(row){ if(row.tipo === 'exercicio_restaurado' && row.dados && row.dados.nome) restauradoEm[row.dados.nome] = String(row.dados.em || row.updated_at || '') > String(restauradoEm[row.dados.nome] || '') ? String(row.dados.em || row.updated_at || '') : restauradoEm[row.dados.nome]; });
     linhas.forEach(function(row){
       if(row.tipo === 'exercicio_excluido'){
+        if(restauradoEm[row.dados.nome] && restauradoEm[row.dados.nome] >= String(row.updated_at || '')) return;
         const idx = exerciciosBanco.findIndex(function(e){ return e.nome === row.dados.nome; });
-        if(idx !== -1) exerciciosBanco.splice(idx, 1);
+        if(idx !== -1){ exerciciosExcluidos[row.dados.nome] = { ex: exerciciosBanco[idx], em: row.updated_at || null }; exerciciosBanco.splice(idx, 1); }
       }
     });
 
@@ -24414,6 +24446,108 @@ function copiarVarredura(){
   const texto = textoDaVarredura(alunasDaVarredura());
   try { navigator.clipboard.writeText(texto); mostrarConfirmacaoSalvamento(true, 'Lista copiada. É só colar na conversa.'); } catch(e){ alert(texto); }
 }
+// ===== 12/12: TREINO DAS ASSINANTES (Protocolo Musa R$ 49,90) PELA ÁRVORE, SOZINHO =====
+// Pagou e respondeu a anamnese: entra no B1 da trilha dela (nível × dias × objetivo pela regra do IMC).
+// A cada 60 dias no bloco: próximo bloco; no fim da trilha sobe de nível (avançada recomeça o ciclo com mais carga).
+// Na troca de bloco, se o objetivo (IMC/pirâmide) ou os dias por semana mudaram, ela vai pro mesmo ponto no ramo novo.
+// Quem faz é o painel do Personal (Thiago ou Bianca) ao abrir e a cada 2 minutos, como já acontece com o SECA 21.
+const DIAS_POR_BLOCO_ASSINATURA = DURACAO_BLOCO_TRILHA.minimoDias; // 60
+const METODO_DA_TRILHA_NO_TREINO = { 'Drop set': 'Dropset', 'Rest pause': 'Restpause' };
+function treinoDoBlocoDaTrilha(codigoBloco, comMultiarticulares){
+  const c = partesDoCodigoTrilha(codigoBloco);
+  const t = c && TRILHAS_ASSINATURA[c.trilha];
+  let b = t && c.bloco ? t.blocos[c.bloco - 1] : null;
+  if(!b) return null;
+  if(comMultiarticulares) b = blocoComMultiarticulares(b);
+  const dias = NOMES_DIAS_PROGRESSAO.map(function(n, i){
+    const d = b.dias[i];
+    if(!d) return { n: n, foco: 'Descanso', descanso: true, ex: [] };
+    const metodos = {};
+    const ex = d.ex.map(function(linha, j){
+      if(String(linha).indexOf('|||') !== -1) return linha; // bi-set já vem no formato do treino
+      const p = String(linha).split(' · ');
+      if(p[2]) metodos[j] = METODO_DA_TRILHA_NO_TREINO[p[2]] || p[2];
+      return p[0] + ' · ' + p[1];
+    });
+    return { n: n, foco: 'Treino ' + d.foco, ex: ex, metodos: metodos };
+  });
+  return { fase: 'Protocolo Musa · ' + b.nome, volume: 'Trilha ' + b.codigo, dias: dias, orientacoes: (b.progressao || []).slice() };
+}
+// O que fazer com a assinante agora: atribuir, avancar, nada (em dia ou fora) ou falta (falta algo pra começar)
+function situacaoDaTrilhaDaAluna(a, agora){
+  if(agora === undefined) agora = Date.now();
+  if(!a || a.alunaDeTeste || planoDaAluna(a).plano !== 'assinatura') return { acao: 'nada', motivo: 'não é assinante' };
+  if(statusDoPlano(a) !== 'ativas') return { acao: 'nada', motivo: 'sem pagamento valendo' };
+  if(!a.email) return { acao: 'falta', motivo: 'ficha sem e-mail' };
+  const t = a.trilhaAssinatura;
+  const e = encaixeNaArvore(a);
+  if(!t || !t.bloco){
+    if(!a.dataAnamnese) return { acao: 'falta', motivo: 'esperando a anamnese' };
+    if(!e.existe) return { acao: 'falta', motivo: 'a trilha ' + e.codigo + ' não existe' };
+    return { acao: 'atribuir', bloco: e.bloco, multi: !!e.ramo.multiarticulares, motivo: 'começa no ' + e.bloco + (e.avisos.length ? ' (' + e.avisos.join('; ') + ')' : '') };
+  }
+  const desde = Date.parse(t.desde);
+  const diasNoBloco = isNaN(desde) ? 0 : Math.floor((agora - desde) / 864e5);
+  if(diasNoBloco < DIAS_POR_BLOCO_ASSINATURA) return { acao: 'nada', bloco: t.bloco, diasNoBloco: diasNoBloco, faltam: DIAS_POR_BLOCO_ASSINATURA - diasNoBloco, motivo: 'no ' + t.bloco + ' há ' + diasNoBloco + (diasNoBloco === 1 ? ' dia' : ' dias') };
+  const c = partesDoCodigoTrilha(t.bloco), passo = proximoPassoDaTrilha(t.bloco);
+  if(!c || !passo) return { acao: 'nada', bloco: t.bloco, motivo: 'bloco desconhecido' };
+  let prox = passo.tipo === 'periodizacao' ? c.trilha + '-B1' : passo.codigo;
+  let porque = passo.tipo === 'nivel' ? 'subiu de nível' : (passo.tipo === 'periodizacao' ? 'recomeça o ciclo com cargas mais altas' : 'próximo bloco');
+  // objetivo e dias de hoje (o peso novo muda o IMC; ela pode ter mudado os dias)
+  {
+    const ramoHoje = e.ramo.ramo, cp = partesDoCodigoTrilha(prox);
+    if(cp && ramoHoje && ramoHoje !== cp.obj){ const outro = blocoNoOutroObjetivo(prox, ramoHoje); if(outro && TRILHAS_ASSINATURA[partesDoCodigoTrilha(outro).trilha]){ prox = outro; porque += ', no ramo ' + ramoHoje; } }
+  }
+  const diasHoje = frequenciaDaAluna(a), cp2 = partesDoCodigoTrilha(prox);
+  if(cp2 && diasHoje && diasHoje !== cp2.freq){ const outra = blocoNaOutraFrequencia(prox, diasHoje); if(outra && TRILHAS_ASSINATURA[partesDoCodigoTrilha(outra).trilha]){ prox = outra; porque += ', em ' + diasHoje + 'x'; } }
+  return { acao: 'avancar', bloco: prox, multi: !!e.ramo.multiarticulares, diasNoBloco: diasNoBloco, motivo: porque };
+}
+let entregaDaArvoreRodando = false;
+async function entregarTreinosDaArvore(agora){
+  if(sessaoTipo !== 'personal' || entregaDaArvoreRodando || typeof supabaseClient === 'undefined' || !supabaseClient) return 0;
+  entregaDaArvoreRodando = true;
+  let n = 0;
+  try {
+    const fila = alunasPersonal.filter(function(a){ const st = situacaoDaTrilhaDaAluna(a, agora); return st.acao === 'atribuir' || st.acao === 'avancar'; });
+    for(let i = 0; i < fila.length; i++){
+      const a = fila[i];
+      // relê a ficha no servidor antes (o outro login pode ter acabado de entregar): nunca pula dois blocos
+      try {
+        const r = await supabaseClient.from('alunas').select('dados_extras').eq('email', a.email).maybeSingle();
+        const ex = r && r.data && r.data.dados_extras;
+        if(ex && ex.trilhaAssinatura && JSON.stringify(ex.trilhaAssinatura) !== JSON.stringify(a.trilhaAssinatura || null)){ a.trilhaAssinatura = ex.trilhaAssinatura; continue; }
+      } catch(e){ continue; }
+      const st = situacaoDaTrilhaDaAluna(a, agora);
+      if(st.acao !== 'atribuir' && st.acao !== 'avancar') continue;
+      const treino = treinoDoBlocoDaTrilha(st.bloco, st.multi);
+      if(!treino) continue;
+      const agoraIso = new Date(agora || Date.now()).toISOString();
+      const hist = ((a.trilhaAssinatura && a.trilhaAssinatura.historico) || []).slice();
+      hist.push({ bloco: st.bloco, desde: agoraIso, motivo: st.motivo });
+      a.trilhaAssinatura = { bloco: st.bloco, desde: agoraIso, historico: hist.slice(-24) };
+      a.treinoAtual = treino;
+      salvarPerfilAlunaNoSupabase(a.nome);
+      const saida = await sincronizarTreinoComSupabase(a, { novaVersao: true });
+      if(saida && saida.ok) n++;
+      try { enviarAvisoInApp(a.nome, st.acao === 'atribuir' ? 'Teu treino está pronto! Abre a aba Treino pra começar.' : 'Teu treino foi atualizado pro próximo bloco. Abre a aba Treino pra ver as novidades.', 'treino'); } catch(e){}
+    }
+  } finally { entregaDaArvoreRodando = false; }
+  return n;
+}
+function htmlTrilhasDasAssinantes(agora){
+  const lista = alunasPersonal.filter(function(a){ return a && !a.alunaDeTeste && planoDaAluna(a).plano === 'assinatura'; });
+  if(!lista.length) return '';
+  const linhas = lista.map(function(a){ return { a: a, st: situacaoDaTrilhaDaAluna(a, agora) }; })
+    .sort(function(x, y){ return ({ falta: 0, atribuir: 1, avancar: 2, nada: 3 }[x.st.acao]) - ({ falta: 0, atribuir: 1, avancar: 2, nada: 3 }[y.st.acao]); });
+  return '<p class="section-label" style="margin-top:20px;">Treino das assinantes (árvore, automático)</p>' +
+    '<p class="txt" style="font-size:12px;margin:-4px 0 8px;color:var(--text-faint);">Pagou e respondeu a anamnese: o treino entra sozinho. A cada ' + DIAS_POR_BLOCO_ASSINATURA + ' dias, o próximo bloco.</p>' +
+    linhas.map(function(x){
+      const a = x.a, st = x.st, i = alunasPersonal.indexOf(a);
+      const tx = st.acao === 'falta' ? st.motivo : (st.acao === 'nada' ? (st.bloco ? st.bloco + ' · ' + st.diasNoBloco + ' de ' + DIAS_POR_BLOCO_ASSINATURA + ' dias' : st.motivo) : (st.acao === 'atribuir' ? 'entrando no ' + st.bloco : 'indo pro ' + st.bloco + ' (' + st.motivo + ')'));
+      const cls = st.acao === 'falta' ? 'fc-alerta' : (st.acao === 'nada' && st.bloco ? 'fc-ok' : 'fc-ouro');
+      return '<div class="list-item" style="align-items:center;gap:10px;cursor:pointer;" onclick="openAlunaDetail(' + i + ')"><span style="flex:1;"><b>' + escaparHtmlFicha(a.nome) + '</b></span><span class="fc ' + cls + '">' + escaparHtmlFicha(tx) + '</span></div>';
+    }).join('');
+}
 function htmlVarreduraArvore(){
   const lista = alunasDaVarredura();
   const cont = { todas: lista.length, sem: 0, correto: 0, errado: 0, talvez: 0 };
@@ -24452,7 +24586,7 @@ async function renderAssinantes(){
     const pg = await supabaseClient.from('pagamentos').select('*').order('atualizado_em', { ascending: false });
     pagamentos = pg.error ? [] : (pg.data || []);
   } catch(e){ area.innerHTML = '<div class="info-box"><p class="txt">Não consegui carregar: ' + escaparHtmlFicha(String((e && e.message) || e)) + '</p></div>'; return; }
-  area.innerHTML = '<div id="links-fixos-area">' + htmlLinksFixos() + '</div>' + htmlPlanosPagos(alunasPersonal, pagamentos, Date.now()) + (assinantesCarregados.length ? '<p class="section-label" style="margin-top:20px;">Assinaturas no cartão</p>' + htmlAssinantes(assinantesCarregados) : '');
+  area.innerHTML = '<div id="links-fixos-area">' + htmlLinksFixos() + '</div>' + htmlPlanosPagos(alunasPersonal, pagamentos, Date.now()) + htmlTrilhasDasAssinantes(Date.now()) + (assinantesCarregados.length ? '<p class="section-label" style="margin-top:20px;">Assinaturas no cartão</p>' + htmlAssinantes(assinantesCarregados) : '');
 }
 // Links fixos: um por plano, pra mandar no WhatsApp antes de ter ficha. Quem paga já vira ficha sozinha
 // (com o e-mail, o nome e o telefone do pagamento), no plano pago e com os 30 dias liberados.
@@ -28372,6 +28506,7 @@ function carregarTudoDoPersonal(motivo){
       carregarSinaisDoPainel().catch(function(){ return null; }),
       carregarTreinosDeTodasAtivas().catch(function(){ return null; })
     ]);
+    try { await entregarTreinosDaArvore(Date.now()); } catch(e){} // 12/12: assinantes que pagaram e responderam a anamnese
     ultimaCargaDoPersonalEm = Date.now();
     ultimaCargaDoPersonal = { alunas: res[0] || {}, em: new Date().toISOString() };
     atualizarTelasDoPersonal();
@@ -29614,6 +29749,7 @@ async function sincronizarPontosRankingPublico(nome){
   const pontos = calcularPontosRankingPublico(nome);
   const a = obterAlunaLogadaOuCriar();
   a.pontosRankingPublico = pontos;
+  a.pontosRankingEm = new Date().toISOString(); // o servidor zera quem não atualiza há mais de 28 dias
   await salvarPerfilAlunaNoSupabase(nome);
 }
 
@@ -29719,9 +29855,55 @@ async function renderRankingPublico(){
   container.innerHTML = '<p class="txt" style="color:var(--text-faint);">Carregando ranking...</p>';
 
   await sincronizarPontosRankingPublico(NOME_ALUNA_LOGADA); // garante que a pontuação dela está atualizada antes de mostrar a lista
+  const pontosDela = calcularPontosRankingPublico(NOME_ALUNA_LOGADA);
+  const geral = await buscarRankingGeral();
+  if(geral){ container.innerHTML = htmlRankingGeral(montarRankingGeral(geral, pontosDela)); return; }
+  // função nova ainda não criada no Supabase: mostra como antes
   const top10 = await buscarRankingPublicoTop10();
-  const r = montarRankingPublicoDaAluna(top10, NOME_ALUNA_LOGADA, calcularPontosRankingPublico(NOME_ALUNA_LOGADA));
+  const r = montarRankingPublicoDaAluna(top10, NOME_ALUNA_LOGADA, pontosDela);
   container.innerHTML = htmlRankingPublico(r);
+}
+
+// ----- 12/12: ranking com TODAS as alunas. Cada uma vê só a colocação e a pontuação (sem nome de ninguém) -----
+async function buscarRankingGeral(){
+  if(!supabaseClient) return null;
+  try {
+    const { data, error } = await supabaseClient.rpc('obter_ranking_geral');
+    if(error || !Array.isArray(data)) return null;
+    return data;
+  } catch(e){ return null; }
+}
+const LINHAS_DO_TOPO_RANKING = 10;
+function montarRankingGeral(linhas, pontosEla){
+  const meus = Math.max(0, Math.round(pontosEla || 0));
+  const outras = (linhas || []).filter(function(l){ return l && !l.eu; }).map(function(l){ return Math.max(0, Math.round(Number(l.pontos) || 0)); });
+  const todas = outras.map(function(p){ return { pontos: p, eu: false }; }).concat([{ pontos: meus, eu: true }]);
+  todas.sort(function(a, b){ return b.pontos - a.pontos || (a.eu ? -1 : (b.eu ? 1 : 0)); });
+  // empate = mesma colocação
+  let pos = 0, ant = null;
+  todas.forEach(function(x, i){ if(x.pontos !== ant){ pos = i + 1; ant = x.pontos; } x.posicao = pos; });
+  const eu = todas.find(function(x){ return x.eu; });
+  const acima = outras.filter(function(p){ return p > meus; });
+  const alvo = acima.length ? Math.min.apply(null, acima) : null;
+  const topo = todas.slice(0, LINHAS_DO_TOPO_RANKING);
+  return { total: todas.length, posicao: eu.posicao, pontos: meus, faltam: alvo != null ? alvo - meus + 1 : 0, topo: topo, euForaDoTopo: !topo.some(function(x){ return x.eu; }) ? eu : null };
+}
+function htmlRankingGeral(r){
+  let topo;
+  if(r.pontos === 0){
+    topo = '<div class="rk-pos"><div class="rk-num">0<small>PONTOS</small></div><p><strong>Você ainda não entrou no ranking</strong>Registre seu primeiro treino da semana e seus pontos já começam a contar. São ' + r.total + ' alunas no ranking.</p></div>';
+  } else if(r.posicao === 1){
+    topo = '<div class="rk-pos"><div class="rk-num">1º<small>' + r.pontos + ' PTS</small></div><p><strong>Você está em 1º lugar de ' + r.total + '</strong>Ninguém tem mais pontos que você nas últimas 4 semanas. Continue registrando pra se manter aí.</p></div>';
+  } else {
+    topo = '<div class="rk-pos"><div class="rk-num">' + r.posicao + 'º<small>' + r.pontos + ' PTS</small></div><p><strong>Você está em ' + r.posicao + 'º lugar de ' + r.total + '</strong>' + textoFaltamPontos(r.faltam) + ' pra subir uma posição. ' + textoTreinosQueFaltam(r.faltam) + '</p></div>';
+  }
+  const linha = function(x){ return '<div class="rk-lin' + (x.eu ? ' eu' : '') + '"><span class="rk-i">' + x.posicao + 'º</span><span class="rk-n">' + (x.eu ? 'Você' : '') + '</span><b>' + x.pontos + '</b></div>'; };
+  let corpo = '<div class="rk-lista">' + r.topo.map(linha).join('') +
+    (r.euForaDoTopo ? '<div class="rk-lin" style="justify-content:center;color:var(--text-faint);">···</div>' + linha(r.euForaDoTopo) : '') + '</div>' +
+    '<p class="txt" style="font-size:11px;color:var(--text-faint);margin:-10px 0 18px;">Aparece só a colocação e a pontuação. O nome de cada aluna fica só com ela.</p>';
+  const ganhar = '<p class="section-label">Como ganhar pontos</p>' +
+    '<div class="rk-ganhar"><span>Treino registrado <b>+10</b></span><span>Exercício com carga que subiu <b>+15</b></span><span>Check-in do dia <b>+3</b></span><span>Semana completa <b>+20</b></span><span>3 treinos seguidos <b>+10</b></span><span>7 dias seguidos de check-in <b>+10</b></span><span>Hábitos do dia <b>+5 a +10</b></span><span>Conta as últimas <b>4 semanas</b></span></div>';
+  return topo + corpo + ganhar;
 }
 
 // Busca de verdade os pontos de TODAS as alunas (não só a que está logada), através de uma função
