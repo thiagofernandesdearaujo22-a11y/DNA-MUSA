@@ -1,4 +1,4 @@
-[dna_musa_208.html](https://github.com/user-attachments/files/36271273/dna_musa_208.html)
+[dna_musa_208.html](https://github.com/user-attachments/files/36271356/dna_musa_208.html)
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1302,7 +1302,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DR-VARIACOES-ARVORE</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DS-SALVAR-TODOS</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2272,7 +2272,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DR-VARIACOES-ARVORE';
+const VERSAO_APP = '2026-12-12-DS-SALVAR-TODOS';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -13599,7 +13599,11 @@ async function sincronizarTreinoComSupabase(a, opcoes){
       }
       // Ela já tem login: salva no lugar "oficial" (tabela treinos), que é o que o app dela lê ao entrar
       const saidaTreino = await salvarTreinoNoSupabase(alunaRow.auth_id, a.treinoAtual, opcoes);
-      return saidaTreino && saidaTreino.sucesso ? { ok: true, verificado: true } : { ok: false, motivo: saidaTreino ? saidaTreino.erro : 'falha ao salvar' };
+      // 12/12: ajuste de 3 exercícios ou mais: avisa ela sozinho, com a mensagem no teu jeito (no lugar do botão)
+      if(saidaTreino && saidaTreino.sucesso && saidaTreino.exerciciosMudados != null && saidaTreino.exerciciosMudados >= MINIMO_EXERCICIOS_PRO_AVISO && !(opcoes && opcoes.semAviso)){
+        try { enfileirarAvisoDeAjuste(a, saidaTreino.exerciciosMudados); } catch(e){}
+      }
+      return saidaTreino && saidaTreino.sucesso ? { ok: true, verificado: true, exerciciosMudados: saidaTreino.exerciciosMudados } : { ok: false, motivo: saidaTreino ? saidaTreino.erro : 'falha ao salvar' };
     } else {
       // Sempre salva também aqui, pelo e-mail, com ou sem login — assim o treino nunca se perde,
       // mesmo que você feche o app antes de gerar o acesso dela
@@ -16603,6 +16607,60 @@ function confirmarCopiarTreino(nomeOrigem){
 
 // Atalho de 1 aluna só, do lado do "Alterar senha" na ficha — reaproveita a mesma lógica de envio
 // (app + WhatsApp juntos) que já existe na versão em massa de "Avisar treino ajustado".
+// ===== 12/12: AVISO AUTOMÁTICO DE AJUSTE DE TREINO (3 exercícios ou mais) =====
+// Vai no grupo de suporte dela (ou no WhatsApp dela, se não tiver grupo) e no app. Um por aluna por dia.
+// Vários de uma vez (progressão geral): um de cada vez, com a pausa anti-bloqueio dos envios em massa.
+const MINIMO_EXERCICIOS_PRO_AVISO = 3;
+const MENSAGENS_AJUSTE_TREINO = [
+  '{nome}, tô ajustando alguns exercícios no teu treino. Já tá no app, dá uma olhada antes do próximo e bora pra cima.',
+  '{nome}, mexi no teu treino. Troquei alguns exercícios pra gente seguir evoluindo, abre o app e confere. Vamos pra cima.',
+  'Eita, {nome}, treino novo saindo. Ajustei uns exercícios pensando no teu objetivo e já tá lá no app. Bora.',
+  '{nome}, dei uma atualizada no teu treino. Tem exercício novo aí, então no primeiro dia vai com calma na carga até pegar o movimento. Bora pra cima.',
+  '{nome}, olha só, ajustei teu treino. Já tá no app, e qualquer dúvida em algum exercício me chama aqui. Vamos lá.',
+  '{nome}, teu treino ganhou umas mudanças pra gente continuar evoluindo. Confere no app e me conta depois o que achou. Bora.'
+];
+function mensagemDeAjusteDeTreino(a){
+  const primeiro = String(a.nome || '').trim().split(/\s+/)[0];
+  let i = Math.floor(Math.random() * MENSAGENS_AJUSTE_TREINO.length);
+  if(MENSAGENS_AJUSTE_TREINO.length > 1 && i === a.ultimaMensagemAjuste) i = (i + 1) % MENSAGENS_AJUSTE_TREINO.length; // não repete a última
+  a.ultimaMensagemAjuste = i;
+  return MENSAGENS_AJUSTE_TREINO[i].replace('{nome}', primeiro);
+}
+const filaAvisosDeAjuste = [];
+let filaAvisosRodando = false;
+function enfileirarAvisoDeAjuste(a, qtd){
+  if(!a || a.alunaDeTeste || planoDaAluna(a).plano === 'assinatura') return false; // assinante já recebe o aviso dela no app
+  const hoje = dataLocalISO(new Date());
+  if(a.avisoAjusteEm === hoje || filaAvisosDeAjuste.indexOf(a.nome) !== -1) return false;
+  filaAvisosDeAjuste.push(a.nome);
+  if(!filaAvisosRodando) rodarFilaDeAvisosDeAjuste();
+  return true;
+}
+async function rodarFilaDeAvisosDeAjuste(){
+  filaAvisosRodando = true;
+  let enviados = 0;
+  try {
+    while(filaAvisosDeAjuste.length){
+      const nome = filaAvisosDeAjuste.shift();
+      const a = alunasPersonal.find(function(x){ return x.nome === nome; });
+      if(!a) continue;
+      if(enviados > 0) await pausaEntreEnviosWhatsApp();
+      const texto = mensagemDeAjusteDeTreino(a);
+      let ok = false;
+      try { enviarAvisoInApp(a.nome, texto, 'ajuste_treino'); } catch(e){}
+      try {
+        const g = grupoDeSuporteDaAluna(nome);
+        if(g){ const r = await chamarFuncaoGrupos('mensagem', { remetente: remetenteDoLogado(), grupoId: g.grupo, texto: texto }); ok = !!(r && r.ok !== false); }
+        else if(a.telefone){ const r = await enviarWhatsApp(a.telefone, texto); ok = !!(r && r.sucesso); }
+      } catch(e){ ok = false; }
+      enviados++;
+      a.avisoAjusteEm = dataLocalISO(new Date());
+      try { salvarPerfilAlunaNoSupabase(a.nome); } catch(e){}
+      try { mostrarConfirmacaoSalvamento(ok, ok ? 'Avisei a ' + nome.split(' ')[0] + ' do ajuste no treino.' : 'Treino salvo, mas não consegui avisar a ' + nome.split(' ')[0] + ' no WhatsApp (ela viu no app).'); } catch(e){}
+    }
+  } finally { filaAvisosRodando = false; }
+  return enviados;
+}
 function mostrarAvisoAjusteIndividual(nomeAluna){
   const area = document.getElementById('aviso-ajuste-individual');
   if(!area) return;
@@ -18617,8 +18675,7 @@ function openAlunaDetail(i){
         '<div id="dias-registrados-area" style="margin-top:8px;"></div>' +
         '<button class="btn-gold" style="width:auto;padding:10px 16px;margin:8px 0 0;font-size:13px;background:var(--card-2);color:var(--gold-soft);border:1px solid var(--border);" onclick="navigator.clipboard.writeText(\'E-mail: ' + a.email + ' - Senha: ' + a.senhaGerada + ' - Link: ' + (LINK_DO_APP) + '\')">Copiar dados</button>' +
         '<button class="btn-gold" style="width:auto;padding:10px 16px;margin:8px 0 0;font-size:13px;background:var(--card-2);color:#C9784A;border:1px solid var(--border);" onclick="alterarSenhaAluna(\'' + a.nome.replace(/'/g,"\\'") + '\')"><i class="ti ti-key" style="vertical-align:-2px;margin-right:6px;"></i>Alterar senha</button>' +
-        '<button class="btn-gold" style="width:auto;padding:10px 16px;margin:8px 0 0;font-size:13px;background:var(--card-2);color:var(--gold-soft);border:1px solid var(--border);" onclick="mostrarAvisoAjusteIndividual(\'' + a.nome.replace(/'/g,"\\'") + '\')"><i class="ti ti-barbell" style="vertical-align:-2px;margin-right:6px;"></i>Avisar ajuste de treino</button>' +
-        '<div id="aviso-ajuste-individual"></div>' +
+        htmlBotaoSalvarNaArvoreDaFicha(a) +
         '<div id="alterar-senha-resultado" style="margin-top:8px;"></div>'
       : '<button class="btn-secondary" style="" onclick="criarLoginParaAluna(\'' + a.nome.replace(/'/g,"\\'") + '\')"><i class="ti ti-key" style="font-size:14px;vertical-align:-2px;margin-right:6px;"></i>Gerar acesso ao app</button>'
     ) +
@@ -24709,7 +24766,7 @@ function htmlVarreduraArvore(){
   const mostrar = lista.filter(function(a){ const v = a.varreduraArvore; return filtroVarredura === 'todas' || (filtroVarredura === 'sem' ? !v : (v && v.resposta === filtroVarredura)); });
   let h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + [['todas', 'Todas'], ['sem', 'Sem resposta'], ['correto', 'Correto'], ['errado', 'Errado'], ['talvez', 'Talvez']].map(function(f){
     return '<span class="chip' + (filtroVarredura === f[0] ? ' active' : '') + '" onclick="trocarFiltroVarredura(\'' + f[0] + '\')">' + f[1] + '<b> ' + cont[f[0]] + '</b></span>';
-  }).join('') + '<button class="btn-secondary" style="width:auto;padding:6px 12px;margin-left:auto;" onclick="copiarVarredura()">Copiar a lista</button></div>';
+  }).join('') + '<button class="btn-secondary" style="width:auto;padding:6px 12px;margin-left:auto;" onclick="salvarTodosNaArvore()">Salvar todos na árvore</button><button class="btn-secondary" style="width:auto;padding:6px 12px;" onclick="copiarVarredura()">Copiar a lista</button></div>';
   if(!lista.length) return h + '<div class="info-box"><p class="txt" style="margin:0;">Nenhuma aluna ativa carregada. Abra a lista de alunas antes, pra sincronizar.</p></div>';
   h += mostrar.map(function(a){
     const e = encaixeNaArvore(a), v = a.varreduraArvore, nomeJs = JSON.stringify(a.nome).replace(/"/g, '&quot;');
@@ -24758,6 +24815,36 @@ function htmlBotaoSalvarNaArvore(a){
   if(p.erro) return '<span class="chip" style="opacity:.55;cursor:default;" title="' + escaparHtmlFicha(p.erro) + '">Salvar na árvore</span>';
   if(p.jaSalva) return '<span class="chip active" style="cursor:default;">Salvo em ' + p.posicao + '</span>';
   return '<span class="chip" style="border-color:var(--gold);color:var(--gold-soft);" onclick="salvarTreinoNaArvore(' + nomeJs + ')">Salvar na árvore (' + p.posicao + ')</span>';
+}
+function htmlBotaoSalvarNaArvoreDaFicha(a){
+  const p = posicaoDaVariacao(a), nomeJs = JSON.stringify(a.nome).replace(/"/g, '&quot;');
+  const estilo = 'width:auto;padding:10px 16px;margin:8px 0 0;font-size:13px;background:var(--card-2);border:1px solid var(--border);';
+  if(p.erro) return '<button class="btn-gold" style="' + estilo + 'color:var(--text-faint);" disabled title="' + escaparHtmlFicha(p.erro) + '"><i class="ti ti-binary-tree" style="vertical-align:-2px;margin-right:6px;"></i>Salvar na árvore</button>';
+  if(p.jaSalva) return '<button class="btn-gold" style="' + estilo + 'color:var(--success);" disabled><i class="ti ti-check" style="vertical-align:-2px;margin-right:6px;"></i>Salvo na árvore (' + p.posicao + ')</button>';
+  return '<button class="btn-gold" style="' + estilo + 'color:var(--gold-soft);" onclick="salvarTreinoNaArvore(' + nomeJs + ').then(function(){ var i = alunasPersonal.findIndex(function(x){ return x.nome === ' + nomeJs + '; }); if(i !== -1) openAlunaDetail(i); })"><i class="ti ti-binary-tree" style="vertical-align:-2px;margin-right:6px;"></i>Salvar na árvore (' + p.posicao + ')</button>';
+}
+// Salvar todos: os treinos atuais das alunas da consultoria (depois de uma progressão geral, por exemplo).
+// Igualzinho a um que já está na árvore: não salva de novo. Qualquer diferença (até 1 série a mais): vira variação nova.
+async function salvarTodosNaArvore(){
+  const lista = alunasPersonal.filter(function(a){ return a && !a.alunaDeTeste && planoDaAluna(a).plano !== 'assinatura' && planoDaAluna(a).plano !== 'so-desafio' && a.treinoAtual; });
+  const prontas = lista.map(function(a){ return { a: a, p: posicaoDaVariacao(a) }; });
+  const novas = prontas.filter(function(x){ return !x.p.erro && !x.p.jaSalva; });
+  if(!novas.length){ mostrarConfirmacaoSalvamento(true, 'Nada novo pra salvar: os treinos já estão na árvore.'); return { salvos: 0 }; }
+  if(!confirm('Salvar ' + novas.length + (novas.length === 1 ? ' treino' : ' treinos') + ' na árvore? Os iguais a um que já está lá ficam de fora.')) return { salvos: 0 };
+  let salvos = 0;
+  for(let i = 0; i < novas.length; i++){
+    const p = posicaoDaVariacao(novas[i].a); // confere de novo: duas alunas com o mesmo treino entram uma vez só
+    if(p.erro || p.jaSalva) continue;
+    const id = 'V' + Date.now().toString(36) + i.toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    const v = { id: id, posicao: p.posicao, dias: p.dias, criadaEm: new Date().toISOString(), origem: novas[i].a.nome, por: (typeof NOME_PERSONAL_LOGADO !== 'undefined' && NOME_PERSONAL_LOGADO) || '' };
+    VARIACOES_ARVORE[id] = v;
+    await salvarCatalogoPersonal('variacao_arvore', id, v);
+    salvos++;
+  }
+  const t = totalDeTreinosNaArvore(), naoCouberam = prontas.filter(function(x){ return x.p.erro && !/não tem treino/.test(x.p.erro); }).length;
+  mostrarConfirmacaoSalvamento(true, salvos + (salvos === 1 ? ' treino salvo' : ' treinos salvos') + ' na árvore. Agora são ' + t.total + '.' + (naoCouberam ? ' ' + naoCouberam + ' não couberam (dias fora do que a árvore tem pro nível).' : ''));
+  try { renderVarreduraArvore(); } catch(e){}
+  return { salvos: salvos, naoCouberam: naoCouberam, total: t.total };
 }
 async function salvarTreinoNaArvore(nome){
   const a = alunasPersonal.find(function(x){ return x.nome === nome; });
@@ -24951,12 +25038,22 @@ function aplicarTreinoRecebidoDoSupabase(treinoRow){
 
 // Compara o treino de antes com o de agora e conta quantos exercícios realmente mudaram (trocados,
 // adicionados ou removidos) em cada dia. Reordenar não conta como mudança, só troca de verdade conta.
+// 12/12: as linhas do treino são texto ("NOME · 3x12" ou bi-set); antes lia e.nome e não contava as trocas
+function nomesDoDiaParaComparar(d){
+  const nomes = [];
+  ((d && d.ex) || []).forEach(function(e){
+    if(e && typeof e === 'object'){ if(e.nome) nomes.push(nomeLimpoDoExercicio(e.nome)); return; }
+    let ns; try { ns = nomesDaLinhaDeTreino(e); } catch(x){ ns = [String(e).split(' · ')[0]]; }
+    (ns || []).forEach(function(n){ if(n) nomes.push(nomeLimpoDoExercicio(n)); });
+  });
+  return nomes;
+}
 function contarExerciciosMudados(diasAntigos, diasNovos){
   let totalMudancas = 0;
   const maxDias = Math.max(diasAntigos.length, diasNovos.length);
   for(let i = 0; i < maxDias; i++){
-    const nomesAntigos = (diasAntigos[i] && diasAntigos[i].ex ? diasAntigos[i].ex : []).map(function(e){ return e.nome; });
-    const nomesNovos = (diasNovos[i] && diasNovos[i].ex ? diasNovos[i].ex : []).map(function(e){ return e.nome; });
+    const nomesAntigos = nomesDoDiaParaComparar(diasAntigos[i]);
+    const nomesNovos = nomesDoDiaParaComparar(diasNovos[i]);
     const antigosRestantes = nomesAntigos.slice();
     const novosRestantes = [];
     nomesNovos.forEach(function(nome){
@@ -25011,7 +25108,7 @@ async function salvarTreinoNoSupabase(alunaId, treinoAtual, opcoes){
 
   const qtdExerciciosSalvos = leituraConfirmada.dias.reduce(function(soma, d){ return soma + (d.ex ? d.ex.length : 0); }, 0);
   mostrarConfirmacaoSalvamento(true, 'Confirmado no banco: ' + leituraConfirmada.dias.length + ' dias, ' + qtdExerciciosSalvos + ' exercícios, salvo às ' + new Date(leituraConfirmada.updated_at || Date.now()).toLocaleTimeString('pt-BR'));
-  return { sucesso: true, dados: leituraConfirmada };
+  return { sucesso: true, dados: leituraConfirmada, exerciciosMudados: treinoAnterior ? qtdExerciciosMudados : null };
 }
 
 function mostrarConfirmacaoSalvamento(sucesso, texto){
@@ -28317,7 +28414,8 @@ function renderCardsDoHoje(d){
     '<button class="pn-btn-gold" onclick="iniciarGeracaoOuProgressaoParaNaoEnviados()">Gerar treinos pendentes' + (d && d.paraEnviar && d.paraEnviar.paraGerar ? ' (' + d.paraEnviar.paraGerar + ')' : '') + '</button>' +
     '<button class="pn-btn-gold pn-btn-sec" onclick="abrirEscolhaDeTreinos()">Progredir ou gerar, escolhendo as alunas</button>' +
     '<button class="pn-btn-gold pn-btn-sec" onclick="abrirRelatorios()">Relatórios de 30 ou 90 dias</button>' +
-    '<button class="pn-btn-gold pn-btn-sec" onclick="abrirRegressaoEmMassa()">Regredir treinos</button></div>';
+    '<button class="pn-btn-gold pn-btn-sec" onclick="abrirRegressaoEmMassa()">Regredir treinos</button>' +
+    '<button class="pn-btn-gold pn-btn-sec" onclick="salvarTodosNaArvore()">Salvar todos os treinos na árvore (' + totalDeTreinosNaArvore().total + ' hoje)</button></div>';
   const elD = document.getElementById('pn-desafios-msg');
   if(elD){
     const ids = Object.keys(DESAFIOS_DO_APP).filter(function(id){ return gruposDosDesafios[id] && gruposDosDesafios[id].grupo; });
