@@ -134,6 +134,8 @@
   .s21-troca{display:flex;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:3px;margin:4px 0 12px;}
   .s21-troca span{flex:1;text-align:center;padding:9px 8px;font-size:12.5px;border-radius:9px;color:var(--text-dim);cursor:pointer;}
   .s21-troca span.on{background:rgba(169,221,180,0.14);color:#A9DDB4;font-weight:600;}
+  .vr-linha{overflow:hidden;transition:transform .32s ease, opacity .32s ease, max-height .38s ease .08s, margin .38s ease .08s, padding .38s ease .08s;}
+  .vr-linha.vr-saindo{transform:translateX(-110%);opacity:0;margin-top:0 !important;margin-bottom:0 !important;padding-top:0 !important;padding-bottom:0 !important;border-width:0;}
   .vr-botoes{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;}
   .vr-botoes .vr-b{font-size:11px;padding:4px 9px;cursor:pointer;}
   .vr-sep{width:1px;height:16px;background:var(--border);margin:0 4px;}
@@ -1301,7 +1303,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DS-SALVAR-TODOS</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DT-VARREDURA-ZERA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2271,7 +2273,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DS-SALVAR-TODOS';
+const VERSAO_APP = '2026-12-12-DT-VARREDURA-ZERA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -24758,19 +24760,24 @@ function htmlTrilhasDasAssinantes(agora){
       return '<div class="list-item" style="align-items:center;gap:10px;cursor:pointer;" onclick="openAlunaDetail(' + i + ')"><span style="flex:1;"><b>' + escaparHtmlFicha(a.nome) + '</b></span><span class="fc ' + cls + '">' + escaparHtmlFicha(tx) + '</span></div>';
     }).join('');
 }
+// 12/12: quem já teve o treino salvo na árvore sai da lista (fica no filtro "Salvas"); a varredura vai zerando
+function treinoDaAlunaJaNaArvore(a){ const p = posicaoDaVariacao(a); return !!(p && p.jaSalva); }
 function htmlVarreduraArvore(){
-  const lista = alunasDaVarredura();
-  const cont = { todas: lista.length, sem: 0, correto: 0, errado: 0, talvez: 0 };
-  lista.forEach(function(a){ const v = a.varreduraArvore; cont[v ? v.resposta : 'sem']++; });
-  const mostrar = lista.filter(function(a){ const v = a.varreduraArvore; return filtroVarredura === 'todas' || (filtroVarredura === 'sem' ? !v : (v && v.resposta === filtroVarredura)); });
-  let h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + [['todas', 'Todas'], ['sem', 'Sem resposta'], ['correto', 'Correto'], ['errado', 'Errado'], ['talvez', 'Talvez']].map(function(f){
+  const todasDaLista = alunasDaVarredura();
+  const salvas = todasDaLista.filter(treinoDaAlunaJaNaArvore);
+  const lista = filtroVarredura === 'salvas' ? salvas : todasDaLista.filter(function(a){ return !treinoDaAlunaJaNaArvore(a); });
+  const cont = { todas: todasDaLista.length - salvas.length, sem: 0, correto: 0, errado: 0, talvez: 0, salvas: salvas.length };
+  todasDaLista.filter(function(a){ return !treinoDaAlunaJaNaArvore(a); }).forEach(function(a){ const v = a.varreduraArvore; cont[v ? v.resposta : 'sem']++; });
+  const mostrar = lista.filter(function(a){ const v = a.varreduraArvore; return filtroVarredura === 'todas' || filtroVarredura === 'salvas' || (filtroVarredura === 'sem' ? !v : (v && v.resposta === filtroVarredura)); });
+  let h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + [['todas', 'Faltam'], ['sem', 'Sem resposta'], ['correto', 'Correto'], ['errado', 'Errado'], ['talvez', 'Talvez'], ['salvas', 'Salvas na árvore']].map(function(f){
     return '<span class="chip' + (filtroVarredura === f[0] ? ' active' : '') + '" onclick="trocarFiltroVarredura(\'' + f[0] + '\')">' + f[1] + '<b> ' + cont[f[0]] + '</b></span>';
   }).join('') + '<button class="btn-secondary" style="width:auto;padding:6px 12px;margin-left:auto;" onclick="salvarTodosNaArvore()">Salvar todos na árvore</button><button class="btn-secondary" style="width:auto;padding:6px 12px;" onclick="copiarVarredura()">Copiar a lista</button></div>';
-  if(!lista.length) return h + '<div class="info-box"><p class="txt" style="margin:0;">Nenhuma aluna ativa carregada. Abra a lista de alunas antes, pra sincronizar.</p></div>';
+  if(!todasDaLista.length) return h + '<div class="info-box"><p class="txt" style="margin:0;">Nenhuma aluna ativa carregada. Abra a lista de alunas antes, pra sincronizar.</p></div>';
+  if(!mostrar.length && filtroVarredura === 'todas') return h + '<div class="info-box"><p class="txt" style="margin:0;">Varredura zerada. Todas as alunas da lista já estão com o treino salvo na árvore (' + totalDeTreinosNaArvore().total + ' treinos hoje).</p></div>';
   h += mostrar.map(function(a){
     const e = encaixeNaArvore(a), v = a.varreduraArvore, nomeJs = JSON.stringify(a.nome).replace(/"/g, '&quot;');
     const mudou = v && v.trilha && v.trilha !== e.bloco;
-    return '<div class="list-item" style="display:block;padding:10px 12px;">' +
+    return '<div class="list-item vr-linha" data-nome="' + escaparHtmlFicha(a.nome) + '" style="display:block;padding:10px 12px;">' +
       '<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;"><span style="flex:1;min-width:200px;"><b>' + escaparHtmlFicha(a.nome) + '</b>' +
       '<small style="display:block;color:var(--text-faint);">' + escaparHtmlFicha((e.nivel || 'nível?') + ' · ' + e.dias + 'x · pirâmide: ' + (String(a.piramide || 'sem pirâmide').slice(0, 60))) + '</small></span>' +
       '<span style="text-align:right;"><b style="color:var(--gold-soft,#F0CF8E);">' + e.bloco + '</b><small style="display:block;">' + NOME_RAMO_CURTO[e.ramo.ramo] + (e.ramo.multiarticulares ? ' com multiarticulares' : '') + (e.ramo.manual ? ' (escolhido por você)' : '') + '</small></span></div>' +
@@ -24845,6 +24852,19 @@ async function salvarTodosNaArvore(){
   try { renderVarreduraArvore(); } catch(e){}
   return { salvos: salvos, naoCouberam: naoCouberam, total: t.total };
 }
+// A linha desliza pro lado e fecha; as de baixo sobem
+function tirarLinhaDaVarreduraComTransicao(nome){
+  return new Promise(function(fim){
+    let linha = null;
+    try { linha = Array.prototype.find.call(document.querySelectorAll('.vr-linha') || [], function(el){ return el.getAttribute && el.getAttribute('data-nome') === nome; }); } catch(e){ linha = null; }
+    if(!linha || !linha.style){ fim(); return; }
+    const altura = linha.offsetHeight || 0;
+    linha.style.maxHeight = altura + 'px';
+    linha.classList.add('vr-saindo');
+    setTimeout(function(){ linha.style.maxHeight = '0px'; }, 20);
+    setTimeout(fim, 460);
+  });
+}
 async function salvarTreinoNaArvore(nome){
   const a = alunasPersonal.find(function(x){ return x.nome === nome; });
   if(!a) return null;
@@ -24858,6 +24878,7 @@ async function salvarTreinoNaArvore(nome){
   await salvarCatalogoPersonal('variacao_arvore', id, v);
   const t = totalDeTreinosNaArvore();
   mostrarConfirmacaoSalvamento(true, 'Treino salvo na árvore em ' + p.posicao + '. Agora são ' + t.total + ' treinos (' + t.variacoes + (t.variacoes === 1 ? ' variação' : ' variações') + ').');
+  await tirarLinhaDaVarreduraComTransicao(nome);
   try { renderVarreduraArvore(); } catch(e){}
   return v;
 }
