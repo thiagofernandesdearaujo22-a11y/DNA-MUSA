@@ -137,6 +137,8 @@
   .vr-linha{overflow:hidden;transition:transform .32s ease, opacity .32s ease, max-height .38s ease .08s, margin .38s ease .08s, padding .38s ease .08s;}
   .vr-linha.vr-saindo{transform:translateX(-110%);opacity:0;margin-top:0 !important;margin-bottom:0 !important;padding-top:0 !important;padding-bottom:0 !important;border-width:0;}
   .vr-linha.vr-saindo.vr-pra-direita{transform:translateX(110%);}
+  @keyframes vrAtualizada{0%{box-shadow:0 0 0 2px var(--gold,#D4AF6A);}100%{box-shadow:0 0 0 0 transparent;}}
+  .vr-linha.vr-atualizada{animation:vrAtualizada 1.8s ease-out;}
   .vr-botoes{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;}
   .vr-botoes .vr-b{font-size:11px;padding:4px 9px;cursor:pointer;}
   .vr-sep{width:1px;height:16px;background:var(--border);margin:0 4px;}
@@ -1304,7 +1306,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DU-VARREDURA-VENCIDA</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DV-FICHA-NOVA-ABA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2274,7 +2276,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DU-VARREDURA-VENCIDA';
+const VERSAO_APP = '2026-12-12-DV-FICHA-NOVA-ABA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -13628,6 +13630,7 @@ function salvarPerfilAlunaNoSupabase(nomeAluna){
   if(timersSalvamentoPerfil[nomeAluna]) clearTimeout(timersSalvamentoPerfil[nomeAluna]);
   timersSalvamentoPerfil[nomeAluna] = setTimeout(function(){
     delete timersSalvamentoPerfil[nomeAluna];
+    try { avisarOutrasAbasDaFicha(alunasPersonal.find(function(x){ return x.nome === nomeAluna; })); } catch(e){} // 12/12: a outra aba (varredura) já reclassifica
     salvarPerfilNaFila(nomeAluna, 0);
   }, 500);
 }
@@ -24805,7 +24808,7 @@ function htmlVarreduraArvore(){
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' + RESPOSTAS_VARREDURA.map(function(r){
         const on = v && v.resposta === r[0];
         return '<span class="chip' + (on ? ' active' : '') + '" style="' + (on ? '' : 'color:' + r[2] + ';') + '" onclick="marcarVarredura(' + nomeJs + ', \'' + (on ? '' : r[0]) + '\')">' + r[1] + '</span>';
-      }).join('') + '<span class="chip" onclick="abrirFichaDaVarredura(' + nomeJs + ')">Abrir ficha</span>' + htmlBotaoSalvarNaArvore(a) + '</div>' + htmlBotoesDaVarredura(a) + '</div>';
+      }).join('') + htmlAbrirFichaDaVarredura(a, nomeJs) + htmlBotaoSalvarNaArvore(a) + '</div>' + htmlBotoesDaVarredura(a) + '</div>';
   }).join('');
   return h;
 }
@@ -24922,6 +24925,73 @@ function htmlVariacoesDaArvore(){
   }).join('');
 }
 function abrirFichaDaVarredura(nome){ const i = alunasPersonal.findIndex(function(x){ return x.nome === nome; }); if(i !== -1){ openAlunaDetail(i); abrirAbaDaFicha('plano'); } }
+
+// ===== 12/12: FICHA EM OUTRA ABA, LIGADA À VARREDURA =====
+// "Abrir ficha" virou um link de verdade: clique normal abre aqui mesmo (como antes); botão direito > "Abrir link em
+// nova aba", Ctrl+clique ou o ícone ao lado abrem a ficha dela, já no Treino, em outra aba do navegador.
+// O que tu muda numa aba (treino, nível, dias, bloco...) chega na outra em meio segundo, pelo próprio navegador
+// (BroadcastChannel: só entre abas deste computador, nada sai pra fora). A varredura reclassifica e pisca a linha dela.
+function idDaFichaPraLink(a){ return a && a.email ? 'e:' + String(a.email).toLowerCase().trim() : 'n:' + (a ? a.nome : ''); }
+function linkDaFicha(a, aba){
+  let base = '';
+  try { base = String(location.href).split('#')[0]; } catch(e){}
+  return base + '#ficha=' + encodeURIComponent(idDaFichaPraLink(a)) + '&aba=' + (aba || 'treino');
+}
+function htmlAbrirFichaDaVarredura(a, nomeJs){
+  const href = escaparHtmlFicha(linkDaFicha(a, 'treino'));
+  return '<a class="chip" href="' + href + '" target="_blank" rel="noopener" style="text-decoration:none;" title="Botão direito: abrir em nova aba" onclick="if(event.ctrlKey||event.metaKey||event.shiftKey) return true; event.preventDefault(); abrirFichaDaVarredura(' + nomeJs + ')">Abrir ficha</a>' +
+    '<a class="chip" href="' + href + '" target="_blank" rel="noopener" style="text-decoration:none;" title="Abrir a ficha em nova aba (o que tu editar lá atualiza aqui)"><i class="ti ti-external-link"></i> Nova aba</a>';
+}
+function lerFichaDoLink(){
+  let h = '';
+  try { h = String(location.hash || ''); } catch(e){}
+  const m = h.match(/ficha=([^&]+)(?:&aba=(\w+))?/);
+  return m ? { id: decodeURIComponent(m[1]), aba: m[2] || 'treino' } : null;
+}
+function acharFichaPeloId(id){
+  if(!id) return null;
+  if(id.indexOf('e:') === 0){ const em = id.slice(2); return escolherFichaPrincipal(em) || alunasPersonal.find(function(x){ return x.email && String(x.email).toLowerCase().trim() === em; }) || null; }
+  const nome = id.indexOf('n:') === 0 ? id.slice(2) : id;
+  return alunasPersonal.find(function(x){ return x.nome === nome; }) || null;
+}
+function abrirFichaDoLinkSeTiver(){
+  const l = lerFichaDoLink();
+  if(!l || sessaoTipo !== 'personal') return false;
+  const a = acharFichaPeloId(l.id);
+  if(!a){ mostrarConfirmacaoSalvamento(false, 'Não achei a aluna desse link. Abre pela lista de alunas.'); return false; }
+  openAlunaDetail(alunasPersonal.indexOf(a));
+  abrirAbaDaFicha(ABAS_DA_FICHA.some(function(x){ return x[0] === l.aba; }) ? l.aba : 'treino');
+  try { document.title = a.nome + ' · ficha'; } catch(e){}
+  return true;
+}
+let canalDasAbas = null;
+try { if(typeof BroadcastChannel !== 'undefined'){ canalDasAbas = new BroadcastChannel('dna-musa-personal'); canalDasAbas.onmessage = function(ev){ receberFichaDeOutraAba(ev && ev.data); }; } } catch(e){ canalDasAbas = null; }
+function pacoteDaFicha(a){
+  return { tipo: 'ficha', id: idDaFichaPraLink(a), nome: a.nome, colunas: JSON.parse(JSON.stringify(montarColunasDaAluna(a))), piramide: a.piramide || '',
+    extras: JSON.parse(JSON.stringify(montarDadosExtrasDaAluna(a))), treinoAtual: a.treinoAtual ? JSON.parse(JSON.stringify(a.treinoAtual)) : null, em: Date.now() };
+}
+function avisarOutrasAbasDaFicha(a){
+  if(!canalDasAbas || !a || sessaoTipo !== 'personal') return false;
+  try { canalDasAbas.postMessage(pacoteDaFicha(a)); return true; } catch(e){ return false; }
+}
+function receberFichaDeOutraAba(m){
+  if(!m || m.tipo !== 'ficha' || sessaoTipo !== 'personal') return false;
+  const a = acharFichaPeloId(m.id) || alunasPersonal.find(function(x){ return x.nome === m.nome; });
+  if(!a) return false;
+  const row = Object.assign({}, m.colunas || {}, { dados_extras: m.extras || {} });
+  delete row.nome;
+  aplicarPerfilDoBancoNaAluna(a, row); // não pisa no que ESTA aba mudou e ainda não salvou
+  if(m.piramide != null) a.piramide = m.piramide;
+  if(m.treinoAtual) a.treinoAtual = m.treinoAtual;
+  try { renderVarreduraArvore(); destacarLinhaDaVarredura(a.nome); } catch(e){}
+  return true;
+}
+function destacarLinhaDaVarredura(nome){
+  let linha = null;
+  try { linha = Array.prototype.find.call(document.querySelectorAll('.vr-linha') || [], function(el){ return el.getAttribute && el.getAttribute('data-nome') === nome; }); } catch(e){}
+  if(!linha || !linha.classList) return;
+  linha.classList.remove('vr-atualizada'); void linha.offsetWidth; linha.classList.add('vr-atualizada');
+}
 
 async function renderAssinantes(){
   const area = document.getElementById('assinantes-area');
@@ -25913,7 +25983,7 @@ function openLevel2(which){
   document.getElementById('backlabel').textContent = (which === 'personal') ? 'Sair' : 'Voltar para o início';
   const phoneEl = document.getElementById('phone-container');
   if(phoneEl) phoneEl.classList.toggle('modo-personal', which === 'personal');
-  if(which === 'personal'){ showPersonalView('dashboard'); carregarTudoDoPersonal('entrada'); iniciarPresencaEquipe(); iniciarRealtimeConversas(); iniciarAtualizacaoAutomaticaDoPersonal(); }
+  if(which === 'personal'){ showPersonalView('dashboard'); carregarTudoDoPersonal('entrada').then(function(){ try { abrirFichaDoLinkSeTiver(); } catch(e){} }); iniciarPresencaEquipe(); iniciarRealtimeConversas(); iniciarAtualizacaoAutomaticaDoPersonal(); }
   if(which === 'chatia'){ inicializarChatIA(); }
   if(which === 'mentoria'){ atualizarMentoriaAoAbrir(); }
   if(which === 'home' && typeof renderHome === 'function'){ renderHome(); verificarAvancoEstruturaDesafio(); renderBotaoDesafio(); renderBotoesCursosLiberados(); verificarPerguntaPerfilPendente(); renderBotaoPerguntaPerfil(); verificarPerguntaRodaDaVidaPendente(); renderBotaoPerguntaRodaDaVida(); verificarEIniciarTourPrimeiraVez(); agendarPerguntaAutomatica(); }
