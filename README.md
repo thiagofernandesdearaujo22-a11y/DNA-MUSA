@@ -1,4 +1,4 @@
-[dna_musa_206.html](https://github.com/user-attachments/files/36270257/dna_musa_206.html)
+[dna_musa_206.html](https://github.com/user-attachments/files/36270339/dna_musa_206.html)
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1299,7 +1299,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DO-ARVORE-RANKING</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DP-FLEXORA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2269,7 +2269,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DO-ARVORE-RANKING';
+const VERSAO_APP = '2026-12-12-DP-FLEXORA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -20945,8 +20945,7 @@ async function carregarCatalogoPersonal(forcar){
         const ex = exerciciosBanco.find(function(e){ return e.nome === row.dados.nome; });
         if(ex){ ex.categoria = row.dados.categoria; ex.grupo = row.dados.categoria; }
       } else if(row.tipo === 'exercicio_editado'){
-        const ex = exerciciosBanco.find(function(e){ return e.nome === row.dados.nomeAntigo; });
-        if(ex){ ex.nome = row.dados.nome; ex.video = row.dados.video; if(row.dados.ambiente) ex.ambiente = row.dados.ambiente; }
+        // 12/12: as edições agora entram junto com as exclusões, na ordem em que foram feitas (mais embaixo)
       } else if(row.tipo === 'conteudo'){
         const jaExisteConteudo = conteudos.find(function(c){ return c.n === row.dados.n; });
         if(!jaExisteConteudo){
@@ -21012,15 +21011,37 @@ async function carregarCatalogoPersonal(forcar){
 
     try { if(sessaoTipo === 'personal') entregarTreinosSeca21QueFaltam(); } catch(e){} // modelo do SECA 21 chegou: entrega pra quem ainda não tinha
     // Processa exclusões por último, pra garantir que remove mesmo que algo tenha tentado re-adicionar antes
-    // 12/12: exercício restaurado depois da exclusão volta (vale o que foi feito por último)
-    const restauradoEm = {};
-    linhas.forEach(function(row){ if(row.tipo === 'exercicio_restaurado' && row.dados && row.dados.nome) restauradoEm[row.dados.nome] = String(row.dados.em || row.updated_at || '') > String(restauradoEm[row.dados.nome] || '') ? String(row.dados.em || row.updated_at || '') : restauradoEm[row.dados.nome]; });
-    linhas.forEach(function(row){
-      if(row.tipo === 'exercicio_excluido'){
-        if(restauradoEm[row.dados.nome] && restauradoEm[row.dados.nome] >= String(row.updated_at || '')) return;
-        const idx = exerciciosBanco.findIndex(function(e){ return e.nome === row.dados.nome; });
-        if(idx !== -1){ exerciciosExcluidos[row.dados.nome] = { ex: exerciciosBanco[idx], em: row.updated_at || null }; exerciciosBanco.splice(idx, 1); }
-      }
+    // 12/12: edições, exclusões e restaurações do banco refeitas NA ORDEM EM QUE FORAM FEITAS. Antes as exclusões vinham
+    // todas no fim: quem renomeava outro exercício pra "CADEIRA FLEXORA" e depois excluía a repetida perdia as duas.
+    const momentoDoRegistro = function(row){
+      const t = row.tipo === 'exercicio_restaurado' && row.dados && row.dados.em ? row.dados.em : row.updated_at;
+      const ms = Date.parse(String(t || '').replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'));
+      return isNaN(ms) ? 0 : ms;
+    };
+    linhas.filter(function(row){ return row.dados && (row.tipo === 'exercicio_editado' || row.tipo === 'exercicio_excluido' || row.tipo === 'exercicio_restaurado'); })
+      .sort(function(a, b){ return momentoDoRegistro(a) - momentoDoRegistro(b); })
+      .forEach(function(row){
+        if(row.tipo === 'exercicio_editado'){
+          const ex = exerciciosBanco.find(function(e){ return e.nome === row.dados.nomeAntigo; });
+          if(ex){ ex.nome = row.dados.nome; ex.video = row.dados.video; if(row.dados.ambiente) ex.ambiente = row.dados.ambiente; ex._editadoEm = momentoDoRegistro(row); }
+        } else if(row.tipo === 'exercicio_excluido'){
+          const idx = exerciciosBanco.findIndex(function(e){ return e.nome === row.dados.nome; });
+          if(idx !== -1){ exerciciosExcluidos[row.dados.nome] = { ex: exerciciosBanco[idx], em: row.updated_at || null }; exerciciosBanco.splice(idx, 1); }
+        } else {
+          const x = exerciciosExcluidos[row.dados.nome];
+          if(x && !exerciciosBanco.some(function(e){ return e.nome === row.dados.nome; })) exerciciosBanco.push(x.ex);
+          delete exerciciosExcluidos[row.dados.nome];
+        }
+      });
+    // 12/12: dois exercícios com o MESMO nome (ex.: renomeou outro pra "CADEIRA FLEXORA") viram um só: fica o editado por
+    // último. Antes ficavam os dois na tela e, ao excluir "o repetido", no próximo carregamento saíam os dois (a flexora sumiu assim).
+    const porNome = {};
+    exerciciosBanco.forEach(function(e){ (porNome[e.nome] = porNome[e.nome] || []).push(e); });
+    Object.keys(porNome).forEach(function(nome){
+      const g = porNome[nome];
+      if(g.length < 2) return;
+      const fica = g.slice().sort(function(x, y){ return (y._editadoEm || 0) - (x._editadoEm || 0); })[0];
+      juntarExerciciosRepetidos(g, fica);
     });
 
     if(aplicarRegistrosDeFichasDoCatalogo() > 0){ renderAlunas(); }
