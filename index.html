@@ -136,6 +136,7 @@
   .s21-troca span.on{background:rgba(169,221,180,0.14);color:#A9DDB4;font-weight:600;}
   .vr-linha{overflow:hidden;transition:transform .32s ease, opacity .32s ease, max-height .38s ease .08s, margin .38s ease .08s, padding .38s ease .08s;}
   .vr-linha.vr-saindo{transform:translateX(-110%);opacity:0;margin-top:0 !important;margin-bottom:0 !important;padding-top:0 !important;padding-bottom:0 !important;border-width:0;}
+  .vr-linha.vr-saindo.vr-pra-direita{transform:translateX(110%);}
   .vr-botoes{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;}
   .vr-botoes .vr-b{font-size:11px;padding:4px 9px;cursor:pointer;}
   .vr-sep{width:1px;height:16px;background:var(--border);margin:0 4px;}
@@ -1303,7 +1304,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DT-VARREDURA-ZERA</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DU-VARREDURA-VENCIDA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2273,7 +2274,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DT-VARREDURA-ZERA';
+const VERSAO_APP = '2026-12-12-DU-VARREDURA-VENCIDA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -24566,7 +24567,7 @@ function encaixeNaArvore(a){
   return { nivel: nomeNivel, origemNivel: pm && pm.nivel ? 'voce' : nv.origem, dias: dias, ramo: r, codigo: codigo, bloco: codigo + '-B' + nBloco, existe: !!t, avisos: avisos, manual: !!pm };
 }
 let filtroVarredura = 'todas';
-const varreduraMexidas = {}; // quem tu mexeu nesta revisão continua na lista, mesmo se marcou Vencida
+const varreduraMexidas = {}; // quem tu mexeu nesta revisão continua na lista (menos quem tu marcou Vencida: essa sai)
 function alunasDaVarredura(){
   const agora = Date.now();
   return alunasPersonal.filter(function(a){ return a && !a.alunaDeTeste && (varreduraMexidas[a.nome] || entraNoControleDeTreinos(a, agora) || (planoDaAluna(a).plano === 'assinatura' && statusDoPlano(a) === 'ativas')); })
@@ -24595,7 +24596,25 @@ function mudarNaVarredura(nome, campo, valor){
   } else if(campo === 'bloco'){
     a.posicaoArvoreManual = Object.assign({}, a.posicaoArvoreManual || {}, { bloco: parseInt(valor, 10) || 1 });
   } else if(campo === 'situacao'){
-    a.statusPlanoManual = valor === 'vencidas' ? 'vencidas' : 'ativas';
+    // 12/12: Vencida tira ela da varredura (desliza pra direita) e joga na aba Vencidas da lista de alunas
+    if(valor === 'vencidas'){
+      if(ehPlanoPago(a.plano) && assinaturaEstaValendo(a)){ mostrarConfirmacaoSalvamento(false, 'Ela está num plano pago e em dia: vence sozinha quando acabar o que ela pagou.'); return false; }
+      a.statusPlanoManual = 'vencidas';
+      delete varreduraMexidas[nome];
+      persistirStatusManualDaFicha(a);
+      mostrarConfirmacaoSalvamento(true, nome + ' foi pra Vencidas.');
+      tirarLinhaDaVarreduraComTransicao(nome, 'direita').then(function(){
+        renderVarreduraArvore();
+        try { renderAlunas(); } catch(e){}
+        try { renderControleTreinos(); } catch(e){}
+      });
+      return true;
+    }
+    a.statusPlanoManual = 'ativas';
+    persistirStatusManualDaFicha(a);
+    renderVarreduraArvore();
+    try { renderAlunas(); } catch(e){}
+    return true;
   } else if(campo === 'produto'){
     a.plano = valor === 'assinatura' ? 'assinatura' : 'consultoria';
   } else return false;
@@ -24853,13 +24872,14 @@ async function salvarTodosNaArvore(){
   return { salvos: salvos, naoCouberam: naoCouberam, total: t.total };
 }
 // A linha desliza pro lado e fecha; as de baixo sobem
-function tirarLinhaDaVarreduraComTransicao(nome){
+function tirarLinhaDaVarreduraComTransicao(nome, lado){
   return new Promise(function(fim){
     let linha = null;
     try { linha = Array.prototype.find.call(document.querySelectorAll('.vr-linha') || [], function(el){ return el.getAttribute && el.getAttribute('data-nome') === nome; }); } catch(e){ linha = null; }
     if(!linha || !linha.style){ fim(); return; }
     const altura = linha.offsetHeight || 0;
     linha.style.maxHeight = altura + 'px';
+    if(lado === 'direita') linha.classList.add('vr-pra-direita');
     linha.classList.add('vr-saindo');
     setTimeout(function(){ linha.style.maxHeight = '0px'; }, 20);
     setTimeout(fim, 460);
