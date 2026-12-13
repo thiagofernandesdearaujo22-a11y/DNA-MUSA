@@ -1306,7 +1306,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DW-FLEXORA-NORDICA</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DX-FICHA-REPETIDA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2276,7 +2276,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DW-FLEXORA-NORDICA';
+const VERSAO_APP = '2026-12-12-DX-FICHA-REPETIDA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -5897,6 +5897,26 @@ function registrarFichaDoCatalogo(row){
   if(!atual || (row.dados.em || '') >= (atual.em || '')) alvo[row.chave] = row.dados; // o mais recente vence
 }
 
+// 12/12: a MESMA pessoa com mais de uma ficha (respondeu a anamnese de novo com outro e-mail, por exemplo).
+// Tu excluía ou marcava Vencida numa, a outra continuava na lista e parecia que ela "voltava".
+function digitosDoTelefone(t){ const d = String(t || '').replace(/\D/g, ''); return d.length >= 8 && !/^0+$/.test(d) ? d.slice(-8) : ''; }
+function outrasFichasDaMesmaPessoa(a){
+  if(!a) return [];
+  const em = normEmailFicha(a), nm = nomeNormDaFicha(a), tel = digitosDoTelefone(a.telefone);
+  return alunasPersonal.filter(function(x){
+    if(!x || x === a || x.alunaDeTeste) return false;
+    return (em && normEmailFicha(x) === em) || (nm && nomeNormDaFicha(x) === nm) || (tel && digitosDoTelefone(x.telefone) === tel);
+  });
+}
+function descricaoCurtaDaFicha(x){ return x.nome + (x.email ? ' (' + x.email + ')' : ''); }
+// Por que o "Vencida" não pega nela (a regra do plano manda mais que a marcação)
+function motivoDeNaoVencer(a){
+  if(!a) return '';
+  if(ehPlanoPago(a.plano) && assinaturaEstaValendo(a)) return 'ela está no plano ' + PLANOS_PAGOS[a.plano].nome + ' e em dia: vence sozinha quando acabar o que pagou';
+  if(situacaoDoSoDesafio(a) === 'no_desafio') return 'ela está em "Só desafio" e o desafio ainda está valendo';
+  return '';
+}
+
 // O controle da ficha: Ativa, Por vencer, Vencida, voltar ao automático, ou excluir
 function mudarSituacaoDaAluna(nomeAluna, valor){
   const a = alunasPersonal.find(function(x){ return x.nome === nomeAluna; });
@@ -5911,6 +5931,17 @@ function excluirAlunaDaLista(nomeAluna){
   if(!a) return;
   const voltarParaFicha = function(){ openAlunaDetail(alunasPersonal.indexOf(a)); }; // o seletor volta pro valor de antes
   if(!confirm('Excluir ' + nomeAluna + '?\n\nEla some da lista de alunas, do Controle de Treinos e dos avisos. Os dados dela NÃO são apagados do servidor, e dá pra restaurar depois em "Excluídas", no fim da lista de alunas.' + (a.email ? '\n\nO acesso dela ao app continua funcionando.' : ''))){ voltarParaFicha(); return; }
+  const outrasDaPessoa = outrasFichasDaMesmaPessoa(a).filter(function(x){ return normEmailFicha(x) !== normEmailFicha(a) || !normEmailFicha(a); });
+  if(outrasDaPessoa.length && confirm('Achei mais ' + (outrasDaPessoa.length === 1 ? 'uma ficha' : outrasDaPessoa.length + ' fichas') + ' da mesma pessoa:\n\n' + outrasDaPessoa.map(descricaoCurtaDaFicha).join('\n') + '\n\nExcluir também? Se não, ela continua aparecendo na lista por essa outra ficha.')){
+    outrasDaPessoa.forEach(function(x){ excluirFichaSemPerguntar(x); });
+  }
+  excluirFichaSemPerguntar(a);
+  renderAlunas();
+  renderControleTreinos();
+  showPersonalView('alunas');
+}
+function excluirFichaSemPerguntar(a){
+  if(alunasPersonal.indexOf(a) === -1) return;
   const email = normEmailFicha(a);
   const nomeNorm = nomeNormDaFicha(a);
   const compartilha = !!email && alunasPersonal.some(function(x){ return x !== a && normEmailFicha(x) === email; });
@@ -5919,9 +5950,6 @@ function excluirAlunaDaLista(nomeAluna){
   registroExclusoes[chave] = reg;
   salvarCatalogoPersonalConferindo('aluna_excluida', chave, reg);
   moverFichaParaExcluidas(a);
-  renderAlunas();
-  renderControleTreinos();
-  showPersonalView('alunas');
 }
 
 function alternarPainelExcluidas(){ window.mostrarExcluidas = !window.mostrarExcluidas; renderAlunas(); }
@@ -5960,6 +5988,14 @@ function moverAlunaDeStatus(nomeAluna, novoStatus){
   if(!a) return;
   a.statusPlanoManual = novoStatus === 'auto' ? null : novoStatus;
   persistirStatusManualDaFicha(a);
+  if(novoStatus === 'vencidas'){
+    const outras = outrasFichasDaMesmaPessoa(a).filter(function(x){ return statusDoPlano(x) !== 'vencidas'; });
+    if(outras.length && confirm('Achei mais ' + (outras.length === 1 ? 'uma ficha' : outras.length + ' fichas') + ' da mesma pessoa:\n\n' + outras.map(descricaoCurtaDaFicha).join('\n') + '\n\nMarcar como vencida também? Se não, ela continua aparecendo nas ativas por essa outra ficha.')){
+      outras.forEach(function(x){ x.statusPlanoManual = 'vencidas'; persistirStatusManualDaFicha(x); });
+    }
+    const motivo = motivoDeNaoVencer(a);
+    if(motivo) mostrarConfirmacaoSalvamento(false, 'Marquei, mas ela continua ativa: ' + motivo + '.');
+  }
   renderAlunas();
   renderControleTreinos(); // se essa aluna virou Ativa (ou deixou de ser), a lista de Controle de Treinos já reflete na hora
 }
@@ -19781,6 +19817,9 @@ async function sincronizarListaAlunasDoSupabase(){
     let atualizadas = 0;
     linhas.forEach(function(row){
       const jaExiste = row.email ? escolherFichaPrincipal(row.email) : null; // com e-mail repetido, a ficha PRINCIPAL (antes era sempre a primeira da lista)
+      // 12/12: ficha que tu excluiu: atualiza ela lá nas Excluídas, sem criar outra na lista (antes voltava como "nova" a cada 2 minutos)
+      const excluidaComEsseEmail = !jaExiste && row.email ? alunasExcluidas.find(function(x){ return normEmailFicha(x) === String(row.email).toLowerCase().trim(); }) : null;
+      if(excluidaComEsseEmail){ try { aplicarPerfilDoBancoNaAluna(excluidaComEsseEmail, row); } catch(e){} return; }
       if(jaExiste){
         // Já existe localmente: traz de volta os campos que podem ter sido editados e salvos em outro dispositivo/sessão
         let mudou = false;
@@ -19858,12 +19897,22 @@ function desambiguarNomesDuplicados(){
     const base = a.nomeBase || a.nome;
     contagem[base] = (contagem[base] || 0) + 1;
   });
+  // 12/12: a mesma pessoa com duas fichas e o MESMO telefone ganhava o mesmo "(1234)" nas duas: ficavam com nome
+  // idêntico e tudo que tu fazia (Vencida, excluir, salvar) caía sempre na primeira; a outra "voltava" pra lista.
+  // Agora, se o fim do telefone repete, usa o começo do e-mail; e se ainda repetir, numera.
+  const usados = {};
   alunasPersonal.forEach(function(a){
     const base = a.nomeBase || a.nome;
     if(contagem[base] > 1){
       a.nomeBase = base;
-      const identificador = a.telefone ? a.telefone.slice(-4) : (a.email ? a.email.slice(0, 6) : (a.dataAnamnese || '?'));
-      a.nome = base + ' (' + identificador + ')';
+      const tel = a.telefone ? String(a.telefone).slice(-4) : '';
+      const doEmail = a.email ? String(a.email).split('@')[0].slice(0, 10) : '';
+      const opcoes = [tel, doEmail, a.dataAnamnese || ''].filter(function(x){ return x; });
+      let id = opcoes.find(function(x){ return !usados[base + '|' + x] && alunasPersonal.filter(function(o){ return (o.nomeBase || o.nome) === base && o !== a && ((o.telefone ? String(o.telefone).slice(-4) : '') === x); }).length === 0; })
+        || opcoes.find(function(x){ return !usados[base + '|' + x]; }) || '?';
+      if(usados[base + '|' + id]){ let n = 2; while(usados[base + '|' + id + ' ' + n]) n++; id = id + ' ' + n; }
+      usados[base + '|' + id] = true;
+      a.nome = base + ' (' + id + ')';
     }
   });
 }
@@ -24625,11 +24674,18 @@ function mudarNaVarredura(nome, campo, valor){
   } else if(campo === 'situacao'){
     // 12/12: Vencida tira ela da varredura (desliza pra direita) e joga na aba Vencidas da lista de alunas
     if(valor === 'vencidas'){
-      if(ehPlanoPago(a.plano) && assinaturaEstaValendo(a)){ mostrarConfirmacaoSalvamento(false, 'Ela está num plano pago e em dia: vence sozinha quando acabar o que ela pagou.'); return false; }
+      const motivo = motivoDeNaoVencer(a);
+      if(motivo){ mostrarConfirmacaoSalvamento(false, 'Não foi pra Vencidas: ' + motivo + '.'); return false; }
       a.statusPlanoManual = 'vencidas';
       delete varreduraMexidas[nome];
       persistirStatusManualDaFicha(a);
-      mostrarConfirmacaoSalvamento(true, nome + ' foi pra Vencidas.');
+      // a mesma pessoa em outra ficha (outro e-mail, mesmo nome ou telefone) sai junto, senão ela "volta" na lista
+      const candidatas = outrasFichasDaMesmaPessoa(a).filter(function(x){ return statusDoPlano(x) !== 'vencidas' && !motivoDeNaoVencer(x); });
+      const certeza = function(x){ return (normEmailFicha(a) && normEmailFicha(x) === normEmailFicha(a)) || (digitosDoTelefone(a.telefone) && digitosDoTelefone(x.telefone) === digitosDoTelefone(a.telefone)); };
+      const soPeloNome = candidatas.filter(function(x){ return !certeza(x); });
+      const outras = candidatas.filter(certeza).concat(soPeloNome.length && confirm('Tem outra ficha com o mesmo nome:\n\n' + soPeloNome.map(descricaoCurtaDaFicha).join('\n') + '\n\nÉ a mesma pessoa? OK marca como vencida também.') ? soPeloNome : []);
+      outras.forEach(function(x){ x.statusPlanoManual = 'vencidas'; delete varreduraMexidas[x.nome]; persistirStatusManualDaFicha(x); tirarLinhaDaVarreduraComTransicao(x.nome, 'direita'); });
+      mostrarConfirmacaoSalvamento(true, nome + ' foi pra Vencidas.' + (outras.length ? ' A outra ficha dela (' + outras.map(function(x){ return x.nome; }).join(', ') + ') foi junto.' : ''));
       tirarLinhaDaVarreduraComTransicao(nome, 'direita').then(function(){
         renderVarreduraArvore();
         try { renderAlunas(); } catch(e){}
@@ -24829,6 +24885,7 @@ function htmlVarreduraArvore(){
       '<span style="text-align:right;"><b style="color:var(--gold-soft,#F0CF8E);">' + e.bloco + '</b><small style="display:block;">' + NOME_RAMO_CURTO[e.ramo.ramo] + (e.ramo.multiarticulares ? ' com multiarticulares' : '') + (e.ramo.manual ? ' (escolhido por você)' : '') + '</small></span></div>' +
       '<p class="txt" style="font-size:12px;margin:4px 0 0;">' + escaparHtmlFicha(e.ramo.motivo) + (e.avisos.length ? ' · <span style="color:#E2A33D;">' + escaparHtmlFicha(e.avisos.join(', ')) + '</span>' : '') + (mudou ? ' · <span style="color:#E2A33D;">mudou desde a tua resposta (era ' + escaparHtmlFicha(v.trilha) + ')</span>' : '') + '</p>' +
       (function(){ const t = conferirTreinoDaAluna(a); return t.length ? '<p class="txt" style="font-size:12px;margin:4px 0 0;color:#E2A33D;">Treino atual não bate com a ficha: ' + escaparHtmlFicha(t.join(' ')) + '</p>' : ''; })() +
+      (function(){ const o = outrasFichasDaMesmaPessoa(a); return o.length ? '<p class="txt" style="font-size:12px;margin:4px 0 0;color:#E2A33D;">Ela tem outra ficha: ' + escaparHtmlFicha(o.map(descricaoCurtaDaFicha).join(', ')) + '</p>' : ''; })() +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' + RESPOSTAS_VARREDURA.map(function(r){
         const on = v && v.resposta === r[0];
         return '<span class="chip' + (on ? ' active' : '') + '" style="' + (on ? '' : 'color:' + r[2] + ';') + '" onclick="marcarVarredura(' + nomeJs + ', \'' + (on ? '' : r[0]) + '\')">' + r[1] + '</span>';
