@@ -1306,7 +1306,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-12-DX-FICHA-REPETIDA</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-20-DZ-BUSCA-EXERCICIO</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2276,7 +2276,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-12-DX-FICHA-REPETIDA';
+const VERSAO_APP = '2026-12-20-DZ-BUSCA-EXERCICIO';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -7786,8 +7786,10 @@ function garantirMinimoDeExerciciosPorDia(dia, perfil){
       .filter(function(n){ return !ehExercicioDeAula(n) && !(jaTemElevacao && ehElevacaoPelvica(n)); }); // regras fixas
     // Prioriza um candidato NORMAL (bilateral) que ainda não esteja no dia; só aceita unilateral se
     // realmente não sobrar outra opção bilateral nos candidatos retornados.
-    const candidatoBilateral = candidatos.find(function(n){ return !nomesJaNoDia[n.toUpperCase()] && !ehExercicioUnilateral(n); });
-    const candidatoQualquer = candidatos.find(function(n){ return !nomesJaNoDia[n.toUpperCase()]; });
+    // 20/12: sem repetir padrão de movimento (era daqui que saíam 3 stiffs no mesmo dia)
+    const semRepetir = candidatos.filter(function(n){ return !nomesJaNoDia[n.toUpperCase()] && cabeNoDiaSemRepetirMovimento(n, dia.ex); });
+    const candidatoBilateral = semRepetir.find(function(n){ return !ehExercicioUnilateral(n); });
+    const candidatoQualquer = semRepetir[0] || (/^(Isquiotibiais|Glúteos|Quadríceps)$/.test(grupoDominante) ? substitutoSemRepetirMovimento(dia.ex, perfil) : null);
     const escolhido = candidatoBilateral || candidatoQualquer;
     if(!escolhido){ tentativasSemSucesso++; continue; }
     dia.ex.push(escolhido + ' · 3x' + repsPadrao);
@@ -7795,6 +7797,82 @@ function garantirMinimoDeExerciciosPorDia(dia, perfil){
     if(ehElevacaoPelvica(escolhido)) jaTemElevacao = true;
     tentativasSemSucesso++; // mesmo em caso de sucesso, limita o total de voltas do while por segurança
   }
+}
+
+// ===== 20/12: MESMO MOVIMENTO REPETIDO NO DIA (Thiago: "que porra é essa?") =====
+// Saía dia de posterior com Stiff unilateral + Stiff na polia + Stiff na máquina, ou Stiff + Terra + Bom dia.
+// Regra do Thiago (já estava no motor, mas o passo do "mínimo de 4 exercícios" não respeitava): o mesmo padrão
+// de movimento não repete no dia. Um stiff só, um terra só, um bom dia só. O que passa disso é TROCADO (mesmas séries e
+// repetições) por flexão de joelho (cadeira, cama ou mesa flexora...) ou, se não tiver, por um de glúteo que não
+// seja dobradiça. Assim o dia não fica mais curto.
+const MAXIMO_DOBRADICAS_NO_DIA = 99; // sem limite próprio: a regra do Thiago é só não repetir o mesmo padrão (um stiff, um terra, um bom dia)
+function ehDobradicaDeQuadril(nome){ return obterFamiliaBiomecanica(String(nome || '')) === 'dobradica_de_quadril'; }
+function contarMovimentosDoDia(linhas){
+  const padroes = {}; let dobradicas = 0;
+  (linhas || []).forEach(function(l){
+    nomesDaLinhaDeTreino(l).forEach(function(n){
+      padroes[obterPalavraChaveMovimento(n)] = true;
+      if(ehDobradicaDeQuadril(n)) dobradicas++;
+    });
+  });
+  return { padroes: padroes, dobradicas: dobradicas };
+}
+// Esse exercício pode entrar no dia sem repetir movimento?
+// Vale pras dobradiças (stiff, terra, bom dia). Os outros padrões ficam com as regras de sempre (o "CADEIRA" do
+// motor junta extensora, flexora e abdutora, que são movimentos diferentes: não dá pra barrar por ele).
+function cabeNoDiaSemRepetirMovimento(nome, linhasDoDia){
+  if(!ehDobradicaDeQuadril(nome)) return true;
+  const c = contarMovimentosDoDia(linhasDoDia);
+  if(c.padroes[obterPalavraChaveMovimento(nome)]) return false; // segundo stiff (ou segundo terra) no dia
+  if(c.dobradicas >= MAXIMO_DOBRADICAS_NO_DIA) return false;
+  return true;
+}
+function substitutoSemRepetirMovimento(linhasDoDia, perfil){
+  const p = perfil || {};
+  const jaNoDia = {};
+  (linhasDoDia || []).forEach(function(l){ nomesDaLinhaDeTreino(l).forEach(function(n){ jaNoDia[n.toUpperCase()] = true; }); });
+  const temElevacao = Object.keys(jaNoDia).some(ehElevacaoPelvica);
+  // flexão de joelho (cadeira, cama, mesa flexora, flexão de joelhos): até 2 no dia; outros padrões, um de cada
+  const padraoDaTroca = function(n){ const u = String(n).toUpperCase(); return /FLEXORA|FLEX\.? ?(DE )?JOELHO|FLEXÃO DE JOELHO/.test(u) ? 'FLEXAO_JOELHO' : obterPalavraChaveMovimento(u); };
+  const contaPadrao = {};
+  Object.keys(jaNoDia).forEach(function(n){ const pd = padraoDaTroca(n); contaPadrao[pd] = (contaPadrao[pd] || 0) + 1; });
+  const padraoLotado = function(n){ const pd = padraoDaTroca(n); return (contaPadrao[pd] || 0) >= (pd === 'FLEXAO_JOELHO' ? 2 : 1); };
+  const unilateralNoDia = Object.keys(jaNoDia).some(function(n){ return ehExercicioUnilateral(n); });
+  const grupos = ['Posterior', 'Glúteo'];
+  for(let g = 0; g < grupos.length; g++){
+    const pool = obterPoolRealDoGrupo(grupos[g], p.ambienteTreino, p.evitarPliometrico, p.nivel).filter(function(e){
+      const n = e.nome;
+      return !jaNoDia[n.toUpperCase()] && !ehDobradicaDeQuadril(n) && !ehExercicioDeAula(n) && !(temElevacao && ehElevacaoPelvica(n)) &&
+        !/ABDU/.test(n.toUpperCase()) && !padraoLotado(n) && cabeNoDiaSemRepetirMovimento(n, linhasDoDia);
+    });
+    if(!pool.length) continue;
+    // bilateral primeiro (a regra de um unilateral por dia continua valendo); variação pela aluna
+    const ordenado = pool.slice().sort(function(x, y){ return (ehExercicioUnilateral(x.nome) ? 1 : 0) - (ehExercicioUnilateral(y.nome) ? 1 : 0); });
+    const bilaterais = ordenado.filter(function(e){ return !ehExercicioUnilateral(e.nome); });
+    const lista = bilaterais.length ? bilaterais : (unilateralNoDia ? [] : ordenado);
+    if(!lista.length) continue;
+    const i = (hashString((p.nomeAluna || '') + (linhasDoDia || []).length) + (p.indiceCiclo || 0)) % lista.length;
+    return capitalizarNomeExercicio(lista[i].nome);
+  }
+  return null;
+}
+function trocarMovimentosRepetidosNoDia(dia, perfil){
+  if(!dia || dia.descanso || !dia.ex) return 0;
+  let trocas = 0;
+  const aceitas = [];
+  const novas = [];
+  dia.ex.forEach(function(linha){
+    if(linha.indexOf('|||') !== -1){ aceitas.push(linha); novas.push(linha); return; } // bi-set fica como está
+    const nome = extrairNomeExercicioDeLinha(linha);
+    if(cabeNoDiaSemRepetirMovimento(nome, aceitas)){ aceitas.push(linha); novas.push(linha); return; }
+    const sub = substitutoSemRepetirMovimento(novas, perfil);
+    if(!sub){ trocas++; return; } // sem substituto: sai (o mínimo de exercícios completa depois, sem repetir movimento)
+    const resto = linha.slice(linha.indexOf(nome) + nome.length);
+    const novaLinha = sub + resto.replace(/\s*·\s*(Drop set|Rest[- ]?pause|Pirâmide)\s*$/i, '');
+    aceitas.push(novaLinha); novas.push(novaLinha); trocas++;
+  });
+  dia.ex = novas;
+  return trocas;
 }
 
 function removerVariacoesDuplicadasDeAfundo(dia){
@@ -12133,6 +12211,7 @@ function gerarTreinoSemanal(perfil){
     removerLegsExcedentesNoDia(dia);
     aplicarRegrasFixasNoDia(dia);
     removerExerciciosExatamenteRepetidosNoDia(dia);
+    trocarMovimentosRepetidosNoDia(dia, perfil); // 20/12: nada de stiff + stiff + stiff no mesmo dia
     removerUnilateraisExcedentesNoDia(dia);
     const duracaoFinal = calcularDuracaoDia(dia);
     dia.duracaoEstimadaMin = Math.round(duracaoFinal);
@@ -12190,7 +12269,7 @@ function gerarTreinoSemanal(perfil){
   limitarRepeticaoEntreDias(semana, perfil);
 
   // Regras fixas por último de verdade (2 elevações pélvicas, "aula"); se tirar algo, completa o mínimo de novo
-  semana.forEach(function(dia){ if(dia.descanso) return; aplicarRegrasFixasNoDia(dia); garantirMinimoDeExerciciosPorDia(dia, perfil); });
+  semana.forEach(function(dia){ if(dia.descanso) return; aplicarRegrasFixasNoDia(dia); trocarMovimentosRepetidosNoDia(dia, perfil); garantirMinimoDeExerciciosPorDia(dia, perfil); });
 
   return semana;
 }
@@ -15510,11 +15589,17 @@ function opcoesDeTrocaParaProgressao(a, par, busca){
   const serve = function(e){ return casa ? exercicioServeParaCasa(e) : (servePraAcademia(e) && !ehExercicioElastico(e)); };
   const termo = semAcentoMinusculo(busca || '').trim();
   const de = par.atual ? par.atual.p.nome : null;
+  if(termo){ // 20/12: digitou: procura no banco todo (antes parava nos 6 primeiros e cortava por ambiente)
+    const nivelDela = (nivelDaAluna(a) || {}).nivel || nivelDaAlunaProg(a);
+    return buscarExercicioPeloNome(busca, { nivel: nivelDela, tirar: ref, grupo: grupo })
+      .filter(function(e){ return !(de && trocaEstaBloqueada(de, capitalizarNomeExercicio(e.nome))); })
+      .slice(0, 12).map(function(e){ return capitalizarNomeExercicio(e.nome); });
+  }
   return exerciciosBanco.filter(function(e){
     if(!e || !e.nome || !serve(e) || !exercicioPodeSerPrescrito(e)) return false;
     if(semAcentoMinusculo(e.nome).trim() === semAcentoMinusculo(ref).trim()) return false;
     if(de && trocaEstaBloqueada(de, capitalizarNomeExercicio(e.nome))) return false;
-    return termo ? semAcentoMinusculo(e.nome).indexOf(termo) !== -1 : (grupo && (e.grupo || e.categoria) === grupo);
+    return grupo && (e.grupo || e.categoria) === grupo;
   }).slice(0, 6).map(function(e){ return capitalizarNomeExercicio(e.nome); });
 }
 
@@ -17171,24 +17256,60 @@ function abrirVideoApenasExercicio(nomeExercicio, ev, urlAlternativa){
   document.body.appendChild(overlay);
 }
 
-function renderizarOpcoesTrocaFiltradas(opcoes, diaIndex, exIndex){
+function renderizarOpcoesTrocaFiltradas(opcoes, diaIndex, exIndex, busca){
   const lista = document.getElementById('lista-opcoes-troca-' + diaIndex + '-' + exIndex);
   if(!lista) return;
   const ctx = window.__contextoTrocaPorExercicio[diaIndex + '_' + exIndex];
   lista.innerHTML = opcoes.map(function(e){
     const mesmaFamilia = ctx.familiaAtual && obterFamiliaBiomecanica(e.nome) === ctx.familiaAtual;
+    // na busca pelo nome: avisa o que é de outro grupo ou de outro ambiente (aparece, mas tu sabe)
+    let etiqueta = '';
+    if(busca){
+      const ga = busca.exAtual ? (busca.exAtual.grupo || busca.exAtual.categoria) : null, ge = e.grupo || e.categoria;
+      if(ga && ge && ge !== ga) etiqueta += '<span class="tag" style="font-size:9px;flex-shrink:0;">' + escaparHtmlFicha(ge) + '</span>';
+      const serve = busca.casa ? exercicioServeParaCasa(e) : servePraAcademia(e);
+      if(!serve) etiqueta += '<span class="tag" style="font-size:9px;flex-shrink:0;color:#E2A33D;">' + (busca.casa ? 'academia' : 'de casa') + '</span>';
+    }
     return '<div style="background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;cursor:pointer;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;" onclick="confirmarSubstituicao(' + ctx.diaIndex + ',' + ctx.exIndex + ',\'' + e.nome.replace(/'/g,"\\'") + '\')">' +
       '<span style="text-decoration:underline;text-decoration-color:var(--gold-soft);text-underline-offset:2px;" onclick="abrirVideoApenasExercicio(\'' + e.nome.replace(/'/g,"\\'") + '\', event)">' + e.nome + '</span>' +
-      (mesmaFamilia ? '<span class="tag" style="background:var(--success-soft);color:var(--success);font-size:9px;flex-shrink:0;">mesmo padrão</span>' : '') +
+      (mesmaFamilia ? '<span class="tag" style="background:var(--success-soft);color:var(--success);font-size:9px;flex-shrink:0;">mesmo padrão</span>' : '') + etiqueta +
     '</div>';
   }).join('') || '<p class="txt" style="font-size:11px;color:var(--text-faint);">Nenhum exercício encontrado com esse nome.</p>';
 }
 
+// 20/12: digitou o nome, procura no banco TODO (sem acento, o que começa com o que tu digitou vem primeiro).
+// Antes só procurava dentro das opções já filtradas (mesmo grupo, mesmo ambiente): "cadeira flexora" não achava
+// nada se tu estivesse trocando um exercício de outro grupo. O nível da aluna continua valendo (nórdica só avançada).
+function buscarExercicioPeloNome(termo, opcoes){
+  const t = semAcentoMinusculo(termo || '').replace(/\s+/g, ' ').trim();
+  if(!t) return [];
+  const o = opcoes || {};
+  const vistos = {};
+  return exerciciosBanco.filter(function(e){
+    if(!e || !e.nome || !exercicioPodeSerPrescrito(e)) return false;
+    const n = semAcentoMinusculo(e.nome).replace(/\s+/g, ' ').trim();
+    if(vistos[n]) return false; vistos[n] = true;
+    if(o.tirar && n === semAcentoMinusculo(o.tirar).trim()) return false;
+    if(o.nivel && !nivelPermiteExercicio(o.nivel, e)) return false;
+    return t.split(' ').every(function(p){ return n.indexOf(p) !== -1; });
+  }).sort(function(x, y){
+    const nx = semAcentoMinusculo(x.nome), ny = semAcentoMinusculo(y.nome);
+    const px = nx.indexOf(t) === 0 ? 0 : (nx.indexOf(t) !== -1 ? 1 : 2), py = ny.indexOf(t) === 0 ? 0 : (ny.indexOf(t) !== -1 ? 1 : 2);
+    if(px !== py) return px - py;
+    const gx = o.grupo && (x.grupo || x.categoria) === o.grupo ? 0 : 1, gy = o.grupo && (y.grupo || y.categoria) === o.grupo ? 0 : 1;
+    if(gx !== gy) return gx - gy;
+    return nx.length - ny.length || nx.localeCompare(ny);
+  });
+}
 function filtrarOpcoesTroca(termo, diaIndex, exIndex){
-  const termoUpper = termo.trim().toUpperCase();
   const opcoesDesseExercicio = window.__opcoesTrocaPorExercicio[diaIndex + '_' + exIndex];
-  const filtradas = !termoUpper ? opcoesDesseExercicio : opcoesDesseExercicio.filter(function(e){ return e.nome.toUpperCase().indexOf(termoUpper) !== -1; });
-  renderizarOpcoesTrocaFiltradas(filtradas, diaIndex, exIndex);
+  if(!String(termo || '').trim()){ renderizarOpcoesTrocaFiltradas(opcoesDesseExercicio, diaIndex, exIndex); return; }
+  const a = alunaAberta;
+  const nomeAtual = a && a.treinoAtual ? extrairNomeExercicioDeLinha(a.treinoAtual.dias[diaIndex].ex[exIndex]) : '';
+  const exAtual = buscarExercicioNoBanco(nomeAtual);
+  const nivelDela = a ? ((nivelDaAluna(a) || {}).nivel || nivelDaAlunaProg(a)) : null;
+  const achados = buscarExercicioPeloNome(termo, { nivel: nivelDela, tirar: nomeAtual, grupo: exAtual ? (exAtual.grupo || exAtual.categoria) : null });
+  renderizarOpcoesTrocaFiltradas(achados.slice(0, 40), diaIndex, exIndex, { exAtual: exAtual, casa: a && a.ambienteTreino === 'Casa' });
 }
 
 function confirmarSubstituicao(diaIndex, exIndex, novoNome){
@@ -18118,6 +18239,12 @@ function conferirTreinoDaAluna(a){
       });
     });
     if((d.ex || []).length > 7) avisos.push(d.n + ': ' + d.ex.length + ' exercícios (o máximo é 7).');
+    // 20/12: stiff repetido, ou mais de 2 dobradiças (stiff, terra, bom dia) no mesmo dia
+    const dobr = nomes.filter(ehDobradicaDeQuadril);
+    const porPadrao = {};
+    dobr.forEach(function(n){ const pd = obterPalavraChaveMovimento(n); porPadrao[pd] = (porPadrao[pd] || 0) + 1; });
+    const repetido = Object.keys(porPadrao).some(function(k){ return porPadrao[k] > 1; });
+    if(repetido || dobr.length > MAXIMO_DOBRADICAS_NO_DIA) avisos.push(d.n + ': movimento repetido (' + dobr.filter(function(n){ return porPadrao[obterPalavraChaveMovimento(n)] > 1; }).map(capitalizarNomeExercicio).join(', ') + '). Um de cada padrão por dia.');
   });
   const fn = Object.keys(foraDoNivel);
   if(fn.length) avisos.push('Não liberados pra ' + nivel + ': ' + fn.map(function(n){ return n + ' (a partir de ' + foraDoNivel[n] + ')'; }).join(', ') + '.');
