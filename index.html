@@ -1306,7 +1306,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-20-EC-VALIDADOR-1</p>
+    <p id="carimbo-versao" style="position:fixed;top:2px;left:0;right:0;text-align:center;font-size:9px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-21-EF-PERNA-EQUALIZADA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2276,7 +2276,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-21-ED-PRIORIDADE-TODOS-GRUPOS';
+const VERSAO_APP = '2026-12-21-EF-PERNA-EQUALIZADA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -11925,6 +11925,52 @@ function gerarDiasInferiores(perfil, numDias, seriesTotais, diasCicloAnterior){
   const TODOS_GRUPOS_INFERIORES = ['Glúteo', 'Quadríceps', 'Posterior'];
   const terciario = TODOS_GRUPOS_INFERIORES.find(function(g){ return g !== enfase && g !== secundario; }) || enfase;
 
+  // 21/12: perna equalizada (ênfase de cima, nenhum grupo de perna escolhido): todo dia de inferiores tem os
+  // 3 grupos com o mesmo número de exercícios e séries; a ordem roda a cada dia pra nenhum ficar sempre no fim
+  if(perfil.pernaEqualizada){
+    const porGrupo = perfil.nivel === 'Iniciante' ? 1 : 2;
+    const seriesEq = perfil.bloco === 'deload' ? 2 : (perfil.nivel === 'Avançado' ? 4 : 3);
+    for(let d = 0; d < numDias; d++){
+      const ordem = TODOS_GRUPOS_INFERIORES.slice(0);
+      ordem.unshift(ordem.splice(1, 1)[0]); // Quadríceps, Glúteo, Posterior
+      const ordemDoDia = ordem.slice(d % 3).concat(ordem.slice(0, d % 3));
+      const padroesUsadosNoDia = {};
+      let exDoDia = [];
+      ordemDoDia.forEach(function(g){
+        // Pede mais opções e já respeita as regras que rodam depois (no máx. 1 unilateral, 1 afundo, 1 elevação
+        // pélvica e 2 dobradiças no dia, nunca o mesmo exercício) — senão as trocas automáticas de depois
+        // desequilibram os 3 grupos. Padrão repetido só conta dentro do MESMO grupo na semana.
+        const pool = (selecionarExerciciosVariados(g, (perfil.nomeAluna || '') + '_eq' + d, 8, perfil.indiceCiclo, Object.assign({}, padroesUsadosPorGrupoNaSemana[g] || {}), perfil.ambienteTreino, perfil.evitarPliometrico, perfil.nivel) || [])
+          .concat(selecionarExerciciosVariados(g, (perfil.nomeAluna || '') + '_eq2' + d, 8, perfil.indiceCiclo, {}, perfil.ambienteTreino, perfil.evitarPliometrico, perfil.nivel) || [])
+          .concat(exerciciosDoGrupo(g, {}));
+        const escolhidos = [];
+        pool.forEach(function(n){
+          if(escolhidos.length >= porGrupo) return;
+          const linhasAteAqui = exDoDia.concat(escolhidos.map(function(x){ return x + ' · 3x10'; }));
+          const nomesAteAqui = linhasAteAqui.map(function(l){ return extrairNomeExercicioDeLinha(l).toUpperCase(); });
+          if(nomesAteAqui.indexOf(n.toUpperCase()) !== -1) return;
+          if(!cabeNoDiaSemRepetirMovimento(n, linhasAteAqui)) return;
+          if(ehExercicioUnilateral(n) && nomesAteAqui.some(function(x){ return ehExercicioUnilateral(x); })) return;
+          if(/AFUNDO/i.test(n) && nomesAteAqui.some(function(x){ return /AFUNDO/.test(x); })) return;
+          if(ehElevacaoPelvica(n) && nomesAteAqui.some(ehElevacaoPelvica)) return;
+          if(escolhidos.some(function(x){ return obterPalavraChaveMovimento(x) === obterPalavraChaveMovimento(n); })) return;
+          escolhidos.push(n);
+        });
+        escolhidos.forEach(function(nome){
+          const chave = obterPalavraChaveMovimento(nome);
+          padroesUsadosNoDia[chave] = true;
+          padroesUsadosPorGrupoNaSemana[g] = padroesUsadosPorGrupoNaSemana[g] || {};
+          padroesUsadosPorGrupoNaSemana[g][chave] = true;
+          const nomeFinal = (perfil.indiceCiclo && perfil.indiceCiclo > 0) ? rotacionarExercicio(nome, false, perfil.indiceCiclo) : nome;
+          exDoDia.push(nomeFinal + ' · ' + seriesEq + 'x' + (g === 'Posterior' ? Math.min(15, reps + 2) : reps));
+        });
+      });
+      if(perfil.frequencia <= 3 && perfil.ambienteTreino !== 'Casa') exDoDia.push('Panturrilha · 2x18');
+      dias.push({ foco: 'Inferiores ' + String.fromCharCode(65 + d) + ' · Pernas: Quadríceps, Posterior e Glúteo (volume equalizado)', ex: exDoDia, metodo: metodo });
+    }
+    return dias;
+  }
+
   for(let d = 0; d < numDias; d++){
     // Regra de espaçamento (intermediário+): o mesmo grupo de ÊNFASE, treinado com volume e
     // intensidade altos, precisa de um intervalo maior antes de repetir — nunca no meio da semana,
@@ -12191,15 +12237,15 @@ function gerarTreinoSemanal(perfil){
   const enfaseEscolhida = perfil.enfasePiramide || perfil.enfase;
   const ehEnfaseDeInferiores = GRUPOS_INFERIORES_PARA_SPLIT.indexOf(enfaseEscolhida) !== -1;
   const ehEnfaseDeSuperiores = GRUPOS_PIRAMIDE_SUPERIORES.indexOf(enfaseEscolhida) !== -1;
-  const secundarioDeSuperiores = GRUPOS_PIRAMIDE_SUPERIORES.indexOf(perfil.secundarioPiramide) !== -1;
   let numInferiores, numSuperiores;
   if(ehEnfaseDeInferiores && (perfil.frequencia === 3 || perfil.frequencia === 4)){
     numSuperiores = 1;
     numInferiores = perfil.frequencia - 1;
   } else if(ehEnfaseDeSuperiores){
-    // 21/12: ênfase de cima (ex: aluno homem, peito/costas) — o espelho da regra de baixo: mais dias de
-    // superiores; se o secundário também é de cima, com 3-4 dias só 1 dia de inferiores
-    numSuperiores = (secundarioDeSuperiores && (perfil.frequencia === 3 || perfil.frequencia === 4)) ? perfil.frequencia - 1 : Math.ceil(perfil.frequencia / 2);
+    // 21/12: ênfase de cima (ex: aluno homem, peito/costas): metade (arredondada pra cima) vira superiores.
+    // Nunca 3 de cima com 4 dias: todo dia de superiores tem Costas, então sobrariam 2 dias de cima
+    // colados, sem descanso pro mesmo grupo. Sempre alternados (ver a montagem da semana abaixo).
+    numSuperiores = Math.ceil(perfil.frequencia / 2);
     numInferiores = perfil.frequencia - numSuperiores;
   } else {
     numInferiores = Math.ceil(perfil.frequencia / 2);
@@ -12219,9 +12265,16 @@ function gerarTreinoSemanal(perfil){
     semana = gerarDiasFullBody(perfil, perfil.frequencia);
   } else {
     let i = 0, s = 0;
+    // Alterna baixo/cima; com ênfase de cima, a semana COMEÇA por superiores (o primeiro treino é o da ênfase)
+    const comecaPorCima = ehEnfaseDeSuperiores;
     while(i < diasInf.length || s < diasSup.length){
-      if(i < diasInf.length){ semana.push(diasInf[i]); i++; }
-      if(s < diasSup.length){ semana.push(diasSup[s]); s++; }
+      if(comecaPorCima){
+        if(s < diasSup.length){ semana.push(diasSup[s]); s++; }
+        if(i < diasInf.length){ semana.push(diasInf[i]); i++; }
+      } else {
+        if(i < diasInf.length){ semana.push(diasInf[i]); i++; }
+        if(s < diasSup.length){ semana.push(diasSup[s]); s++; }
+      }
     }
   }
 
@@ -12297,7 +12350,13 @@ function gerarTreinoSemanal(perfil){
           const nomesJaNoDia = dia.ex.map(function(l){ return l.split(' · ')[0].toUpperCase(); });
           const padroesJaNoDia = {};
           nomesJaNoDia.forEach(function(n){ padroesJaNoDia[obterPalavraChaveMovimento(n)] = true; });
-          const candidatos = selecionarExerciciosVariados(grupoDoDia, (perfil.nomeAluna || '') + '_extra' + tentativasAdicionar, 8, perfil.indiceCiclo, null, perfil.ambienteTreino, perfil.evitarPliometrico, perfil.nivel);
+          // perna equalizada: o exercício extra roda entre os 3 grupos, pra nenhum ganhar mais volume
+          const grupoDaVez = (ehInferior && perfil.pernaEqualizada) ? (function(){
+            const vol = calcularVolumePorGrupoNoDia(dia.ex);
+            return [['Quadríceps', 'Quadríceps'], ['Posterior', 'Isquiotibiais'], ['Glúteo', 'Glúteos']]
+              .sort(function(x, y){ return (vol[x[1]] || 0) - (vol[y[1]] || 0); })[0][0]; // o grupo com menos séries no dia
+          })() : grupoDoDia;
+          const candidatos = selecionarExerciciosVariados(grupoDaVez, (perfil.nomeAluna || '') + '_extra' + tentativasAdicionar, 8, perfil.indiceCiclo, null, perfil.ambienteTreino, perfil.evitarPliometrico, perfil.nivel);
           let escolhido = null;
           if(candidatos){
             escolhido = candidatos.find(function(nome){
@@ -12307,7 +12366,7 @@ function gerarTreinoSemanal(perfil){
           if(!escolhido){
             // A amostra embaralhada não tinha opção válida — antes de desistir, busca direto no banco inteiro (não só na amostra)
             const todoOBanco = exerciciosBanco.filter(function(e){
-              if((e.grupo || e.categoria) !== grupoDoDia) return false;
+              if((e.grupo || e.categoria) !== grupoDaVez) return false;
               if(!exercicioPodeSerPrescrito(e)) return false;
               if(perfil.evitarPliometrico && ehExercicioPliometrico(e)) return false;
               if(!nivelPermiteExercicio(perfil.nivel, e)) return false;
@@ -12482,7 +12541,7 @@ function validarPrescricao(perfil, semana){
   checklist.push({ item: 'Costas protegida (mín. 2 exercícios/dia)', ok: costasOk });
 
   // 6. Glúteo médio em superiores quando ênfase é Glúteo
-  if(perfil.enfase === 'Glúteo'){
+  if(perfil.enfase === 'Glúteo' && !perfil.inferioresPadrao){
     const temAbducao = diasSuperiores.length === 0 || diasSuperiores.every(function(d){ return d.ex.some(function(e){ return contemPalavra(e, ['ABDUÇÃO']); }); });
     checklist.push({ item: 'Glúteo médio incluído em superiores (ênfase é Glúteo)', ok: temAbducao });
   }
@@ -12531,7 +12590,7 @@ function validarPrescricao(perfil, semana){
   // 12. Ênfase nunca no meio da semana pra nível intermediário+ (precisa de espaçamento maior de
   // recuperação) — checando pelo GRUPO real do banco de cada exercício, não pelo nome (buscar
   // "QUADRÍCEPS" dentro de "Agachamento Frontal" nunca bate, por exemplo)
-  if(perfil.nivel !== 'Iniciante' && diasInferiores.length >= 3){
+  if(perfil.nivel !== 'Iniciante' && diasInferiores.length >= 3 && !perfil.pernaEqualizada){
     const grupoBancoDaEnfase = perfil.enfase === 'Glúteo' ? 'Glúteos' : (perfil.enfase === 'Posterior' ? 'Isquiotibiais' : perfil.enfase);
     const indicesComEnfase = diasInferiores.map(function(d, i){
       const temEnfase = d.ex.some(function(linha){
@@ -13662,6 +13721,9 @@ function construirPerfilAluna(a){
     enfasePiramide: regioes.enfase,
     secundarioPiramide: regioes.secundario,
     inferioresPadrao: regioes.inferioresPadrao,
+    // 21/12: ênfase de cima e nenhum grupo de perna escolhido (ex: aluno homem, peito/costas) — o dia de
+    // perna sai com quadríceps, posterior e glúteo no MESMO volume, em vez do padrão com ênfase em glúteo
+    pernaEqualizada: regioes.inferioresPadrao && GRUPOS_PIRAMIDE_SUPERIORES.indexOf(regioes.enfase) !== -1,
     nomeAluna: a.nome,
     frequencia: freqNum,
     bloco: blocoInfo.blocoTecnico,
