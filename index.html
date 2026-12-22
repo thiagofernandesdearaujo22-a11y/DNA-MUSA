@@ -188,7 +188,7 @@
   .ficha-av{width:52px;height:52px;font-size:18px;font-family:'EB Garamond',serif;}
   .ficha-quem{flex:1;min-width:220px;}
   .ficha-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
-  .fc{font-size:11px;font-weight:600;border-radius:20px;padding:4px 10px;background:var(--card-2);color:var(--text-dim);white-space:nowrap;}
+  .fc{font-size:12px;font-weight:600;border-radius:var(--radius-sm);padding:4px 10px;background:var(--card-2);color:var(--text-dim);white-space:nowrap;}
   .fc-ok{background:rgba(143,174,125,0.15);color:var(--success);} .fc-ouro{background:rgba(232,197,138,0.12);color:var(--gold-soft);}
   .fc-alerta{background:rgba(226,163,61,0.13);color:var(--attention);} .fc-ruim{background:rgba(217,120,90,0.14);color:var(--danger);}
   .ficha-acoes{display:flex;flex-wrap:wrap;gap:8px;}
@@ -419,6 +419,7 @@
   .al-cab,.al-lin{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1.25fr) minmax(0,.95fr) minmax(0,1fr) minmax(0,1.25fr) minmax(0,.8fr) 34px;align-items:center;gap:10px;}
   .al-c-plano{display:flex;flex-direction:column;align-items:flex-start;gap:4px;}
   .al-niv small{display:block;font-size:11px;color:var(--text-faint);margin-top:3px;}
+  .al-venc-m, .al-desafio-m{display:none;}
   .fc-verde{background:rgba(111,168,124,0.16);color:#9FD3AC;}
   .al-cab{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--text-faint);padding:0 14px 8px;}
   .al-lin{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px 14px;margin-bottom:8px;position:relative;}
@@ -436,9 +437,15 @@
     .al-cab{display:none;}
     .al-lin{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
     .al-quem{flex:1 1 calc(100% - 50px);order:1;} .al-mais-c{order:2;}
-    .al-c-plano{order:3;margin-left:45px;flex-direction:row;flex-wrap:wrap;} .al-niv{order:4;} .al-c-sit{order:5;margin-left:45px;} .al-c-tre{order:6;}
-    .al-ult{order:7;width:100%;margin-left:45px;font-size:12px;}
-    .al-niv small{display:inline;margin-left:4px;}
+    /* Guia visual: linha 1 nome; linha 2 frequência · vencimento; linha 3 no máximo 3 selos (treino → situação ou nível → plano) */
+    .al-c-tre{order:3;margin-top:2px;} .al-c-sit{order:4;margin-top:2px;} .al-niv{order:5;} .al-c-plano{order:6;flex-direction:row;flex-wrap:wrap;}
+    .al-ult{order:7;width:100%;font-size:12px;}
+    .al-niv{margin-top:2px;} .al-c-plano{margin-top:2px;}
+    .al-niv small{display:none;}
+    .al-c-plano small, .al-c-plano .al-desafio{display:none !important;}
+    .al-venc-m, .al-desafio-m{display:inline;}
+    .al-sit-ok .al-c-sit{display:none;}
+    .al-sit-aviso .al-c-plano{display:none;}
     .al-ult:empty{display:none;}
   }
   /* ===== Controle de desafios ===== */
@@ -1327,7 +1334,7 @@
     </div>
   </div>
   <div class="screen">
-    <p id="carimbo-versao" style="position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-22-EG-GUIA-VISUAL</p>
+    <p id="carimbo-versao" style="position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:var(--text-faint);z-index:999999;letter-spacing:1px;pointer-events:none;">versão 2026-12-22-EH-CARTAO-ALUNA</p>
 
     <div id="backbar" class="backbar" style="display:none;" onclick="goBack()">
       <i class="ti ti-arrow-left"></i>
@@ -2297,7 +2304,7 @@
 // 2) a tela cheia fica só pra erro na abertura do app ou erros em sequência (o app quebrou mesmo);
 // 3) todo erro é gravado com versão, aparelho e tela. Se o servidor recusar ou estiver sem internet,
 //    fica guardado no aparelho e é reenviado depois.
-const VERSAO_APP = '2026-12-22-EG-GUIA-VISUAL';
+const VERSAO_APP = '2026-12-22-EH-CARTAO-ALUNA';
 const JANELA_ERROS_SEGUIDOS_MS = 20000; // 3 erros dentro de 20 s = algo quebrou de verdade
 const LIMITE_ERROS_SEGUIDOS = 3;
 const CHAVE_FILA_ERROS = 'musaFilaErros';
@@ -6279,6 +6286,13 @@ function textoVencimentoNaLista(a, agora){
   const fim = fimDoPlanoISO(a);
   return '<small style="display:block;' + (f < 0 ? 'color:var(--danger);' : f <= 30 ? 'color:var(--attention);' : 'color:var(--text-faint);') + '">' + (f < 0 ? 'venceu ' : 'vence ') + dataBR(fim).slice(0, 5) + '</small>';
 }
+// Celular: o vencimento vai pra linha de baixo do nome, em texto (não em selo)
+function textoVencimentoCurtoNaLista(a, agora){
+  const f = diasAteVencerPlano(a, agora);
+  if(f === null) return '<span class="al-venc-m"> · sem vencimento</span>';
+  const fim = fimDoPlanoISO(a);
+  return '<span class="al-venc-m"' + (f < 0 ? ' style="color:var(--danger);"' : f <= 30 ? ' style="color:var(--attention);"' : '') + '> · ' + (f < 0 ? 'venceu ' : 'vence ') + dataBR(fim).slice(0, 5) + '</span>';
+}
 let resumoLateralAberto = null;
 function abrirResumoLateralDaAluna(i){
   const a = alunasPersonal[i];
@@ -6347,6 +6361,9 @@ function renderAlunas(){
     el.className = 'al-lin';
     const marcada = alunasSelecionadas.has(a.nome);
     const sit = situacaoDaListaDeAlunas(a, agora);
+    // Guia visual (22/12): no celular o cartão mostra no máximo 3 selos. "Ativa" não vira selo (é o normal);
+    // quando a situação pede atenção (vencida, vence em X dias, pagamento), ela entra no lugar do selo do plano.
+    el.className += sit.classe === 'fc-ok' ? ' al-sit-ok' : ' al-sit-aviso';
     const tre = situacaoDoControleDaAluna(a, agora);
     const ult = ultimoRegistroDaListaDeAlunas(a, agora);
     const pl = planoDaAluna(a);
@@ -6358,7 +6375,7 @@ function renderAlunas(){
         (modoSelecaoAlunasAtivo ? '<input type="checkbox" class="checkbox-selecao-aluna" ' + (marcada ? 'checked' : '') + ' style="flex-shrink:0;width:18px;height:18px;">' : '') +
         '<div class="pn-av">' + escaparHtmlFicha(iniciaisDaAluna(a.nome)) + '</div>' +
         '<div style="min-width:0;"><p class="aluna-name">' + escaparHtmlFicha(a.nome) + (a.recemChegadaDaAnamnese && sit.texto !== 'Nova' ? ' <span class="tag" style="background:var(--success-soft);color:var(--success);">nova</span>' : '') + '</p>' +
-        '<p class="aluna-meta">' + escaparHtmlFicha(meta) + '</p></div>' +
+        '<p class="aluna-meta">' + escaparHtmlFicha(meta) + textoVencimentoCurtoNaLista(a, agora) + (nomeDesafio ? '<span class="al-desafio-m"> · ' + escaparHtmlFicha(nomeDesafio) + '</span>' : '') + '</p></div>' +
       '</div>' +
       '<div class="al-c-plano"><span class="fc al-plano ' + (pl.plano === 'consultoria' ? '' : (pl.plano === 'so-desafio' ? 'fc-verde' : 'fc-ouro')) + '"' + (pl.sugerido ? ' title="Sugerido pelo app. Confirme no menu ⋯"' : '') + '>' + NOMES_PLANO[pl.plano] + (pl.sugerido ? '?' : '') + '</span>' +
         textoVencimentoNaLista(a, agora) +
